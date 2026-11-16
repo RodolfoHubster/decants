@@ -1,4 +1,4 @@
-import { estadoStockAuto, siguienteEstado } from '../assets/js/estado-stock.js';
+import { estadoStockAuto, siguienteEstado, estadoDesfasado, esBajada } from '../assets/js/estado-stock.js';
 
 const venta = (talla, extra = {}) => ({ perfumeId: 'p', talla, cantidad: 1, estado: 'pagada', ...extra });
 
@@ -66,5 +66,24 @@ describe('siguienteEstado', () => {
     expect(siguienteEstado(undefined, 'normal')).toBeNull();
     expect(siguienteEstado(undefined, 'agotado', { soloSubir: true })).toBe('agotado');
     expect(siguienteEstado('normal', 'otro')).toBeNull();
+  });
+});
+
+describe('estadoDesfasado (Revisar botellas)', () => {
+  test('agotado pero con botella nueva llena: sugiere disponible', () => {
+    const p = { ...libre, estadoStock: 'agotado', lotes: [...libre.lotes, { id: 'b3', tamano: 100 }] };
+    const d = estadoDesfasado(p, [venta('Resto', { loteId: 'b2' })]);
+    expect(d).toEqual({ actual: 'agotado', sugerido: 'normal', restante: 100, capacidad: 250 });
+    expect(esBajada(d.actual, d.sugerido)).toBe(true);
+  });
+  test('marcado disponible pero ya se acabó: sugiere agotado (sube)', () => {
+    const d = estadoDesfasado({ ...libre, estadoStock: 'normal' }, [venta('10', { loteId: 'b2', cantidad: 15 })]);
+    expect(d.sugerido).toBe('agotado');
+    expect(esBajada(d.actual, d.sugerido)).toBe(false);
+  });
+  test('si cuadra, sin datos de botella o archivado: nada', () => {
+    expect(estadoDesfasado({ ...libre, estadoStock: 'normal' }, [])).toBeNull();
+    expect(estadoDesfasado({ id: 'p', estadoStock: 'agotado' }, [])).toBeNull();
+    expect(estadoDesfasado({ ...libre, estadoStock: 'agotado', archivado: true }, [])).toBeNull();
   });
 });

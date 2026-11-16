@@ -29,7 +29,7 @@ document.addEventListener('DOMContentLoaded', () => {
   });
 });
 
-window.toast = (msg, type = 'info') => {
+window.toast = (msg, type = 'info', dur = 3000) => {
   const d = document.createElement('div');
   d.className = `toast toast-${type}`;
   d.textContent = msg;
@@ -38,7 +38,7 @@ window.toast = (msg, type = 'info') => {
   setTimeout(() => {
     d.classList.remove('show');
     setTimeout(() => d.remove(), 300);
-  }, 3000);
+  }, dur);
 };
 
 // ── COSTOS GENERALES (Documento Fijo) ──
@@ -522,7 +522,11 @@ window.saveBotella = async () => {
     Object.assign(p, cambios);
     borrarCache();  // que la tienda no muestre el agotado viejo en esta pestaña
     window.closeBotellaModal();
-    toast(`Botella de ${p.nombre} registrada`, 'success');
+    // Con fecha de días atrás: las ventas de esos días quedaron en la botella anterior.
+    const diasAtras = (Date.now() - fecha) / 864e5;
+    toast(diasAtras > 2
+      ? `Botella de ${p.nombre} registrada. Si ya vendías de ella desde esa fecha, en Estadísticas → "Revisar botellas" pasas esas ventas a esta.`
+      : `Botella de ${p.nombre} registrada`, 'success', diasAtras > 2 ? 8000 : 3200);
     renderBotellas();
     renderResumen();
   } catch (e) {

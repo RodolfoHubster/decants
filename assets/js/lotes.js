@@ -117,3 +117,106 @@ export function loteParaVenta(p, fechaVenta) {
   ordenados.forEach(l => { if (inicioDelDia(fechaDeLote(l)) <= venta) mejor = l; });
   return mejor.id;
 }
+
+// ── Ventas anotadas en una botella vieja ──────────────────────────────────
+
+// Lo que no sale de ninguna botella abierta (botella sellada, "otro").
+const TALLAS_SIN_BOTELLA = ['completo', 'otro'];
+
+/** Posición de cada botella de la más vieja a la más nueva (por fecha; empate: como están guardadas). */
+function ordenDeCompra(lotes) {
+  const orden = new Map();
+  lotes.map((l, i) => ({ l, i }))
+    .sort((a, b) => fechaDeLote(a.l) - fechaDeLote(b.l) || a.i - b.i)
+    .forEach((x, k) => orden.set(x.l.id, k));
+  return orden;
+}
+
+/**
+ * Ventas que quedaron en una botella anterior a la que estabas usando.
+ *
+ * Pasa cuando abres una botella nueva y la registras días o semanas después:
+ * mientras tanto todo se anotó en la vieja, la nueva aparece sin usar y la
+ * vieja "se pasa" de lo que tenía. Desde el día de la botella en uso (la
+ * activa) en adelante, lo que esté en una botella más vieja se pasa a ella.
+ *
+ * No se mueven los "Resto de botella" (son justo lo último de la vieja) ni lo
+ * que no sale de una botella abierta (botella sellada).
+ *
+ * @param {{id:string, lotes?:Array, loteActivo?:string}} p
+ * @param {Array<object>} ventas  Con `creadoEn` en ms.
+ * @returns {Array<{ventaId:string, item:number|null, de:string, a:string, fecha:number}>}
+ *   `item` es la posición en `paqueteItems` (null si es una venta suelta).
+ */
+export function ventasEnBotellaVieja(p, ventas) {
+  const lotes = Array.isArray(p && p.lotes) ? p.lotes.filter(Boolean) : [];
+  if (lotes.length < 2) return [];
+  const activa = lotes.find(l => l.id === p.loteActivo) || lotes[lotes.length - 1];
+  const desde = inicioDelDia(fechaDeLote(activa));
+  const orden = ordenDeCompra(lotes);
+  const movimientos = [];
+  const revisar = (v, loteId, item) => {
+    const fecha = Number(v.creadoEn) || 0;
+    if (!fecha || fecha < desde) return;
+    const de = resolveLoteId(lotes, loteId);
+    if (de && de !== activa.id && orden.get(de) < orden.get(activa.id)) {
+      movimientos.push({ ventaId: v.id, item, de, a: activa.id, fecha });
+    }
+  };
+  (ventas || []).forEach(v => {
+    if (!v || v.estado === 'cancelada') return;
+    if (Array.isArray(v.paqueteItems) && v.paqueteItems.length) {
+      v.paqueteItems.forEach((it, i) => { if (it && it.id === p.id) revisar(v, it.loteId, i); });
+      return;
+    }
+    if (v.perfumeId !== p.id) return;
+    const t = String(v.talla || '').trim().toLowerCase();
+    if (esResto(t) || TALLAS_SIN_BOTELLA.includes(t)) return;
+    revisar(v, v.loteId, null);
+  });
+  return movimientos;
+}
+
+/**
+ * Aplica los movimientos: devuelve las ventas ya corregidas (copias de las que
+ * cambian; las demás, las mismas) y lo que hay que guardar de cada una. De un
+ * paquete se guarda la lista completa de perfumes (Firestore no deja cambiar
+ * un solo elemento de una lista).
+ * @returns {{ventas:Array<object>, cambios:Map<string, object>}}
+ */
+export function aplicarMovimientos(ventas, movimientos) {
+  const porVenta = new Map();
+  (movimientos || []).forEach(m => {
+    if (!porVenta.has(m.ventaId)) porVenta.set(m.ventaId, []);
+    porVenta.get(m.ventaId).push(m);
+  });
+  const cambios = new Map();
+  const corregidas = (ventas || []).map(v => {
+    const ms = v && porVenta.get(v.id);
+    if (!ms) return v;
+    const copia = { ...v };
+    const items = Array.isArray(v.paqueteItems) ? v.paqueteItems.map(it => ({ ...it })) : null;
+    let tocaItems = false;
+    ms.forEach(m => {
+      if (m.item === null || m.item === undefined) copia.loteId = m.a;
+      else if (items && items[m.item]) { items[m.item].loteId = m.a; tocaItems = true; }
+    });
+    const guardar = {};
+    if (copia.loteId !== v.loteId) guardar.loteId = copia.loteId;
+    if (tocaItems) { copia.paqueteItems = items; guardar.paqueteItems = items; }
+    if (Object.keys(guardar).length) cambios.set(v.id, guardar);
+    return copia;
+  });
+  return { ventas: corregidas, cambios };
+}
+
+/**
+ * Al agregar una botella en el editor de Perfumes: hay botella llena, así que
+ * el perfume vuelve a estar disponible. Si estaba agotado (la de antes ya se
+ * acabó) o no había botella en uso, la nueva pasa a ser la que se usa; si no,
+ * queda de reserva y la actual sigue mandando.
+ * @returns {{estado:'normal', usarNueva:boolean}}
+ */
+export function alAgregarBotella({ estado = 'normal', activa = null } = {}) {
+  return { estado: 'normal', usarNueva: !activa || estado === 'agotado' };
+}

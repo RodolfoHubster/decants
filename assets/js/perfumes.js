@@ -14,6 +14,7 @@ import { buscarEnCatalogo, armarInspirado, etiquetaCatalogo, agotadoBasico } fro
 import { ATAJOS, FILTROS_VACIOS, filtrarPerfumes, contarAtajos, cuantosActivos, ordenarPerfumes, restaurarFiltros, ordenarPorBusqueda } from './filtros-perfumes.js?v=2';
 import { textoPrecios } from './compartir-perfume.js?v=2';
 import { vistaPerfumes } from './esqueleto.js?v=2';
+import { alAgregarBotella } from './lotes.js?v=3';
 
 const CLOUDINARY_CLOUD  = 'dxo761td7';
 const CLOUDINARY_PRESET = 'FITOSCENTS-DECANTS';
@@ -1050,7 +1051,16 @@ window.addLoteUI = () => {
     costo: 0,
     tamano: 100
   });
-  if (!window.activeLoteId) window.activeLoteId = newId;
+  // Hay botella llena: el perfume vuelve a estar disponible. Si estaba agotado
+  // (o no había botella en uso), la nueva es la que se usa; si no, queda de
+  // reserva. Antes el estado se quedaba en "agotado" hasta cambiarlo a mano.
+  const stock = document.getElementById('p-stock');
+  const r = alAgregarBotella({ estado: stock.value, activa: window.activeLoteId });
+  if (r.usarNueva) window.activeLoteId = newId;
+  if (stock.value !== r.estado) {
+    stock.value = r.estado;
+    toast('Botella nueva: el perfume queda disponible' + (r.usarNueva ? ' y la nueva es la que se usa' : ''), 'success');
+  }
   window.renderLotesUI();
 };
 

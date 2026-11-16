@@ -5,7 +5,7 @@
  * que usa la app, así que una regresión en el código real rompe el test.
  */
 
-import { resolveLoteId, ventasDeLote, esResto, loteParaVenta } from '../assets/js/lotes.js';
+import { resolveLoteId, ventasDeLote, esResto, loteParaVenta, ventasEnBotellaVieja, aplicarMovimientos, alAgregarBotella } from '../assets/js/lotes.js';
 
 describe('resolveLoteId', () => {
   const unLote = [{ id: 'lote-1716854400000' }];
@@ -167,5 +167,73 @@ describe('loteParaVenta: manda la botella marcada', () => {
     expect(loteParaVenta({ lotes: hawas.lotes }, null)).toBe('b6');
     expect(loteParaVenta({ loteActivo: 'x' }, dia(9, 1))).toBe('x');
     expect(loteParaVenta(null, 0)).toBe('lote-1');
+  });
+});
+
+describe('ventasEnBotellaVieja (botella registrada tarde)', () => {
+  const dia = (m, d, h = 12) => new Date(2026, m - 1, d, h).getTime();
+  // Jaguar: botella #1 de mayo; la #2 se abrió el 12 de septiembre pero se
+  // registró en noviembre, así que todo lo de sep→nov quedó en la #1.
+  const jaguar = {
+    id: 'jag', loteActivo: 'j2',
+    lotes: [{ id: 'j1', fecha: dia(5, 1), tamano: 100 }, { id: 'j2', fecha: '2026-09-12', tamano: 100 }],
+  };
+  const v = (id, fecha, extra = {}) => ({ id, perfumeId: 'jag', talla: '10', cantidad: 1, estado: 'pagada', loteId: 'j1', creadoEn: fecha, ...extra });
+  const ventas = [
+    v('ago', dia(8, 20)),                                   // antes de la #2: se queda
+    v('sep', dia(9, 12, 9)),                                // el mismo día que la #2 (temprano): se mueve
+    v('oct', dia(10, 3)),                                   // se mueve
+    v('resto', dia(10, 9), { talla: 'Resto' }),             // el resto de la #1: se queda
+    v('sellada', dia(10, 10), { talla: 'Completo' }),       // botella sellada: no es de ninguna
+    v('ya', dia(10, 11), { loteId: 'j2' }),                 // ya está bien
+    v('cancel', dia(10, 12), { estado: 'cancelada' }),       // cancelada: no cuenta
+    v('otro', dia(10, 13), { perfumeId: 'otro' }),           // otro perfume
+    { id: 'paq', talla: '5', cantidad: 1, creadoEn: dia(11, 1), loteId: '',
+      paqueteItems: [{ id: 'otro', loteId: 'x' }, { id: 'jag', loteId: 'j1' }] },
+  ];
+
+  test('desde el día de la botella en uso, lo que quedó en la vieja', () => {
+    const m = ventasEnBotellaVieja(jaguar, ventas);
+    expect(m.map(x => `${x.ventaId}:${x.item}:${x.de}>${x.a}`)).toEqual(['sep:null:j1>j2', 'oct:null:j1>j2', 'paq:1:j1>j2']);
+  });
+  test('ventas viejas sin botella guardada cuentan como de la primera', () => {
+    const m = ventasEnBotellaVieja(jaguar, [v('vieja', dia(10, 1), { loteId: '' })]);
+    expect(m).toEqual([{ ventaId: 'vieja', item: null, de: 'j1', a: 'j2', fecha: dia(10, 1) }]);
+  });
+  test('nunca de una botella más nueva a una más vieja', () => {
+    const reserva = { ...jaguar, loteActivo: 'j1' };   // la #2 es de reserva
+    expect(ventasEnBotellaVieja(reserva, ventas)).toEqual([]);
+  });
+  test('con una sola botella, o sin perfume, no hay nada que mover', () => {
+    expect(ventasEnBotellaVieja({ id: 'jag', lotes: [jaguar.lotes[0]] }, ventas)).toEqual([]);
+    expect(ventasEnBotellaVieja(null, ventas)).toEqual([]);
+  });
+
+  test('aplicarMovimientos: copias corregidas y lo que hay que guardar', () => {
+    const m = ventasEnBotellaVieja(jaguar, ventas);
+    const { ventas: corregidas, cambios } = aplicarMovimientos(ventas, m);
+    expect(cambios.get('oct')).toEqual({ loteId: 'j2' });
+    expect(cambios.get('paq')).toEqual({ paqueteItems: [{ id: 'otro', loteId: 'x' }, { id: 'jag', loteId: 'j2' }] });
+    expect(cambios.has('ago')).toBe(false);
+    expect(corregidas.find(x => x.id === 'oct').loteId).toBe('j2');
+    // Las originales no se tocan; las que no cambian son las mismas.
+    expect(ventas.find(x => x.id === 'oct').loteId).toBe('j1');
+    expect(ventas[0]).toBe(corregidas[0]);
+    expect(ventas.find(x => x.id === 'paq').paqueteItems[1].loteId).toBe('j1');
+  });
+});
+
+describe('alAgregarBotella', () => {
+  test('el perfume vuelve a estar disponible', () => {
+    expect(alAgregarBotella({ estado: 'agotado', activa: 'b1' }).estado).toBe('normal');
+    expect(alAgregarBotella({ estado: 'por_acabarse', activa: 'b1' }).estado).toBe('normal');
+  });
+  test('si estaba agotado o no había botella en uso, la nueva pasa a usarse', () => {
+    expect(alAgregarBotella({ estado: 'agotado', activa: 'b1' }).usarNueva).toBe(true);
+    expect(alAgregarBotella({ estado: 'normal', activa: null }).usarNueva).toBe(true);
+  });
+  test('si la actual sigue, la nueva queda de reserva', () => {
+    expect(alAgregarBotella({ estado: 'por_acabarse', activa: 'b1' }).usarNueva).toBe(false);
+    expect(alAgregarBotella({ estado: 'normal', activa: 'b1' }).usarNueva).toBe(false);
   });
 });

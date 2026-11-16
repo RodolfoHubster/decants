@@ -59,3 +59,20 @@ export function siguienteEstado(actual, calculado, { soloSubir = false } = {}) {
   if (soloSubir && NIVEL[calculado] < NIVEL[a]) return null;
   return calculado;
 }
+
+/**
+ * ¿El estado guardado no cuadra con lo que queda? Para "Revisar botellas" de
+ * Estadísticas. null si cuadra, si el perfume no tiene datos de botella
+ * (tamaño) o si está archivado.
+ * @returns {null|{actual:string, sugerido:string, restante:number, capacidad:number}}
+ */
+export function estadoDesfasado(p, ventas = [], consignados = []) {
+  if (!p || p.archivado === true || p.isAccesorio) return null;
+  const r = estadoStockAuto(p, ventas, consignados);
+  if (!(r.capacidad > 0)) return null;
+  const sugerido = siguienteEstado(p.estadoStock, r.estado);
+  return sugerido ? { actual: p.estadoStock || 'normal', sugerido, restante: r.restante, capacidad: r.capacidad } : null;
+}
+
+/** ¿El cambio baja la gravedad (agotado → disponible)? Esos se revisan a mano. */
+export const esBajada = (actual, sugerido) => (NIVEL[sugerido] ?? 0) < (NIVEL[actual] ?? 0);
