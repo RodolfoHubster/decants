@@ -33,10 +33,10 @@ assets/img/marcas/<slug>.png                    ← logos oficiales de las marca
 
 ### Módulos puros (sin DOM, los que cubren los tests)
 
-`lotes.js` · `clientes-util.js` · `stock.js` · `precios.js` · `catalogo-cache.js` ·
+`lotes.js` (a qué botella va cada venta; `ventasEnBotellaVieja` + `aplicarMovimientos` = "Revisar botellas" de Estadísticas, para botellas registradas tarde; `alAgregarBotella`: botella nueva → disponible) · `clientes-util.js` · `stock.js` · `precios.js` · `catalogo-cache.js` ·
 `imagenes.js` · `hero.js` · `cart.js` · `slug.js` ·
 `search-engine.js` (búsqueda con acrónimos, sin espacios y con error de dedo solo si empieza con la misma letra; 1–2 letras solo al inicio de palabra; `puntajeBusqueda` ordena por coincidencia: nombre > marca > original del dupe, y la usan Perfumes y la tienda en "relevancia") ·
-`alertas.js` (dashboard: resumen y recordatorios) · `pos-cliente.js` (atribución en la canasta) ·
+`alertas.js` (dashboard: resumen y recordatorios) · `pos-cliente.js` (atribución en la canasta) · `registro-dia.js` (canasta del día / editar día: tickets por cliente, `totalPorTicket`, botella sellada, mover al día) ·
 `rentabilidad.js` (costo real por venta/botella, clientes atendidos, consumo para alertas) ·
 `visitas.js` (contador propio: `visitas/AAAA-MM-DD {personas}`, sin contar al dueño) ·
 `recordatorios.js` (links a Google Calendar con repetición) ·
@@ -45,7 +45,7 @@ assets/img/marcas/<slug>.png                    ← logos oficiales de las marca
 `sorpresa.js` (paquetes sorpresa como la Calaverita: disponibilidad, una a `precioExtra` por paquete de su temporada, "elige 1" al venderla en el panel) ·
 `notas-olfativas.js` (qué significa cada nota de la pirámide: el globito al pasar el cursor o tocarla; busca alias, la nota contenida más larga y la familia) ·
 `inspirado.js` ("Inspirado en": el original del dupe en `perfume.inspiradoEn`; si está en la tienda enlaza a su página, si no muestra nombre e imagen guardados) ·
-`estado-stock.js` (agotado / por acabarse según lo que queda en la botella en uso y las compradas después; al registrar ventas solo sube, al medir en Estadísticas manda lo medido) ·
+`estado-stock.js` (agotado / por acabarse según lo que queda en la botella en uso y las compradas después; al registrar ventas solo sube, al medir en Estadísticas manda lo medido; `estadoDesfasado` lo usa "Revisar botellas", y las bajadas —agotado → disponible— van sin marcar) ·
 `filtros-perfumes.js` (filtros, atajos de "Revisar" con conteo y orden del catálogo del panel; se guardan en la sesión y sobreviven al guardar un perfume) ·
 `compra-rapida.js` (la tarjeta ya no lista precios: "Desde $X ▾" despliega tamaños y PRO con color, y la bolsita de la foto agrega; el renglón del carrito lleva la misma `key` que la ficha) ·
 `compartir-perfume.js` (lo que mandas cuando preguntan por un perfume: el texto de "copiar precios" del panel, sin asteriscos, y los datos de la imagen; `VISTA_PREVIA` es la dirección del Worker) ·
@@ -64,6 +64,7 @@ son `<a href="producto.html?p=...">` y los links viejos `#/perfumes/slug` rediri
 el carrito, el pie y la decoración de temporada están **duplicados en index.html y producto.html**
 (en PC, `colocarFichaEnPagina` baja la pirámide y los perfumes de un paquete a franjas a todo lo ancho):
 un cambio ahí va en los dos. Los estilos de la tienda viven en `assets/css/tienda.css` (antes inline).
+En el encabezado, **"Admin" solo se ve en el navegador del dueño** (`fs_dueno`) o con sesión; los clientes ven la lupa (`buscarRapido`). Saltar a `#catalogo` aparta el alto de lo pegado arriba (`ajustarAnclaCatalogo`). El menú "Desde $X" no le quita el foco a la búsqueda y se acomoda (no se cierra) con el teclado y el scroll.
 
 `config/costosOperativos` es **privado**; la tienda solo lee `config/tienda` (`disable2ml`, `reforzadaVenta`, `temporada`).
 

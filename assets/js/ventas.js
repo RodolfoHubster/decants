@@ -6,7 +6,7 @@ import { paraVenderEnPanel } from './sorpresa.js';
 import { renderSidebar } from '../../admin/sidebar.js';
 import { toast } from './toast.js';
 import { indiceClientes, idCliente, sugerirClientes, buscarCliente, sumarEncargos } from './clientes-util.js?v=4';
-import { modoDeCanal, nombreTicketNuevo, resumenRenglones, validarRegistro, moverAlDia, esSellada, tieneCosto, precioAlSellar } from './registro-dia.js?v=3';
+import { modoDeCanal, nombreTicketNuevo, resumenRenglones, totalPorTicket, validarRegistro, moverAlDia, esSellada, tieneCosto, precioAlSellar } from './registro-dia.js?v=4';
 import { claveCanasta, canastaRestante } from './pos-cliente.js?v=2';
 import { estadoStockAuto, siguienteEstado } from './estado-stock.js';
 
@@ -1914,6 +1914,12 @@ function updateBatchResumen() {
   document.getElementById('batch-count').textContent =
     `${clientes} ${clientes === 1 ? 'cliente' : 'clientes'} · ${count} ${count === 1 ? 'perfume' : 'perfumes'}`;
   document.getElementById('batch-total').textContent = '$' + total.toLocaleString('es-MX');
+  // Total de cada cliente en su encabezado.
+  const porTicket = totalPorTicket(batchRows);
+  document.querySelectorAll('#batch-tbody tr.client-separator').forEach(sep => {
+    const el = sep.querySelector('.ticket-total');
+    if (el) el.textContent = '$' + (porTicket[sep.dataset.tid] || 0).toLocaleString('es-MX');
+  });
   refrescarFichasClientes();
 }
 
@@ -1940,7 +1946,8 @@ function crearTicket(nombre = '', { metodo = 'efectivo' } = {}) {
         <select class="ticket-metodo" onchange="metodoTicket('${tid}', this.value)" title="Cómo pagó">
           ${op('efectivo', 'Efectivo')}${op('transferencia', 'Transferencia')}${op('tarjeta', 'Tarjeta')}
         </select>
-        <button type="button" class="ticket-btn" onclick="agregarLineaATicket('${tid}')"><i class="bi bi-plus-circle"></i> Perfume</button>
+        <b class="ticket-total" title="Total de este cliente">$0</b>
+        <button type="button" class="ticket-btn" onclick="agregarLineaATicket('${tid}')"><i class="bi bi-plus-lg"></i> Perfume</button>
         <button type="button" class="ticket-btn ticket-quitar" onclick="quitarTicket('${tid}')" title="Quitar este cliente"><i class="bi bi-x-lg"></i></button>
         <div class="ticket-cliente" hidden></div>
       </div>

@@ -1,4 +1,4 @@
-import { modoDeCanal, nombreTicketNuevo, resumenRenglones, ticketsSinNombre, validarRegistro, moverAlDia, esSellada, tieneCosto, precioAlSellar } from '../assets/js/registro-dia.js';
+import { modoDeCanal, nombreTicketNuevo, resumenRenglones, totalPorTicket, ticketsSinNombre, validarRegistro, moverAlDia, esSellada, tieneCosto, precioAlSellar } from '../assets/js/registro-dia.js';
 
 const fila = (extra = {}) => ({ tid: 't1', perfumeId: 'p1', talla: '5', precio: 100, cantidad: 1, cliente: 'Laura', ...extra });
 
@@ -132,5 +132,19 @@ describe('precioAlSellar', () => {
   test('vacío se queda vacío', () => {
     expect(precioAlSellar('', catalogo)).toBe('');
     expect(precioAlSellar(null, catalogo)).toBe(null);
+  });
+});
+
+describe('totalPorTicket', () => {
+  test('suma precio × cantidad de cada cliente; renglones sin perfume no cuentan', () => {
+    const rows = [
+      { tid: 't1', perfumeId: 'a', precio: 150, cantidad: 1 },
+      { tid: 't1', perfumeId: 'b', precio: 90, cantidad: 2 },
+      { tid: 't2', perfumeId: 'c', precio: '220', cantidad: '' },
+      { tid: 't2', perfumeId: '', precio: 500, cantidad: 1 },
+      { tid: 't3', perfumeId: 'd', precio: '', cantidad: 1 },
+    ];
+    expect(totalPorTicket(rows)).toEqual({ t1: 330, t2: 220, t3: 0 });
+    expect(totalPorTicket(null)).toEqual({});
   });
 });

@@ -42,6 +42,17 @@ export function resumenRenglones(rows) {
   };
 }
 
+/** Total de cada cliente (ticket) de la canasta: { tid: total }. Solo renglones con perfume. */
+export function totalPorTicket(rows) {
+  const t = {};
+  (rows || []).forEach(r => {
+    if (!r || !r.perfumeId) return;
+    const k = r.tid || '_';
+    t[k] = (t[k] || 0) + (Number(r.precio) || 0) * (Number(r.cantidad) || 1);
+  });
+  return t;
+}
+
 /** Tickets con perfumes pero sin nombre de cliente, en orden de aparición. */
 export function ticketsSinNombre(rows) {
   const vistos = [];

@@ -26,7 +26,7 @@
   <link rel="stylesheet" href="./assets/css/catalog.css?v=5.8">
   <!-- Temporadas: sus reglas solo aplican con html[data-temporada]; fuera de fechas no cambia nada. -->
   <link rel="stylesheet" href="./assets/css/temporada-halloween.css?v=6">
-  <link rel="stylesheet" href="./assets/css/tienda.css?v=3">
+  <link rel="stylesheet" href="./assets/css/tienda.css?v=4">
   <link rel="stylesheet" href="./assets/css/producto.css?v=15">
 </head>
 <body data-pagina="producto">
@@ -58,7 +58,11 @@
         <i class="bi bi-collection-fill"></i>
         <span class="btn-completos-text">Perfumes</span>
       </a>
-      <!-- Admin -->
+      <!-- Buscar: lleva al catálogo con la búsqueda lista -->
+      <button type="button" class="btn-buscar" onclick="buscarRapido()" aria-label="Buscar perfume">
+        <i class="bi bi-search"></i>
+      </button>
+      <!-- Admin: solo se ve en tu navegador (catalog.js) -->
       <a href="./login.html" id="btn-admin" class="btn-admin">
         <i class="bi bi-shield-lock"></i>
         <span id="btn-admin-label">Admin</span>
@@ -397,7 +401,7 @@
 </footer>
 
 
-<script type="module" src="./assets/js/catalog.js?v=2.64"></script>
+<script type="module" src="./assets/js/catalog.js?v=2.65"></script>
 
 <script>
 (function(){

@@ -151,6 +151,15 @@ header {
   transition:background .18s;
 }
 .btn-admin:hover { background:rgba(255,255,255,.1); color:var(--text); }
+/* Los clientes no lo ven: solo tu navegador (el panel lo marca) o con sesión. */
+.btn-admin:not(.visible) { display:none; }
+.btn-buscar {
+  width:40px; height:40px; border-radius:10px; flex:none;
+  display:flex; align-items:center; justify-content:center;
+  background:rgba(255,255,255,.05); border:1px solid var(--border);
+  color:var(--text); font-size:17px; cursor:pointer; transition:background .18s;
+}
+.btn-buscar:hover { background:rgba(255,255,255,.1); }
 .btn-cart-header {
   position:relative; width:40px; height:40px;
   border-radius:10px;

@@ -42,13 +42,52 @@
     .chip-dia span { display:block; font-size:12.5px; color:var(--text-muted); margin-top:2px; }
   </style>
   <style>
-    /* Cada cliente es un ticket: nombre editable, método de pago y sus perfumes */
+    /* Cada cliente es una tarjeta: arriba, en un renglón, nombre, cómo pagó, su
+       total y los botones; abajo sus perfumes. Antes era una tabla con los títulos
+       de columna arriba de todo y el encabezado de cada cliente en tres renglones. */
+    .batch-table thead { display: none; }
+    .batch-table-wrap { overflow: visible; }
+    .batch-table, .batch-table tbody { display: block; width: 100%; }
+    #batch-tbody tr.client-separator { display: block; margin-top: 14px; }
+    #batch-tbody tr.client-separator:first-child { margin-top: 0; }
     #batch-tbody tr.client-separator td {
-      background: var(--bg-card2) !important; padding: 10px !important;
-      border-top: 2px solid var(--accent-border) !important;
+      display: block; background: var(--bg-card2) !important; padding: 10px 12px !important;
+      border: 1px solid var(--accent-border) !important; border-bottom: 1px dashed var(--border) !important;
+      border-radius: 12px 12px 0 0;
     }
-    #batch-tbody tr.client-separator:first-child td { border-top: none !important; }
+    /* Cliente todavía sin perfumes: la tarjeta se cierra ahí. */
+    #batch-tbody tr.client-separator:last-child td,
+    #batch-tbody tr.client-separator:has(+ tr.client-separator) td {
+      border-radius: 12px; border-bottom: 1px solid var(--accent-border) !important;
+    }
+    #batch-tbody tr:not(.client-separator) {
+      background: var(--bg-card);
+      border-left: 1px solid var(--accent-border); border-right: 1px solid var(--accent-border);
+    }
+    #batch-tbody tr:not(.client-separator) + tr:not(.client-separator) { border-top: 1px solid rgba(255,255,255,.06); }
+    #batch-tbody tr:not(.client-separator):last-child,
+    #batch-tbody tr:not(.client-separator):has(+ tr.client-separator) {
+      border-bottom: 1px solid var(--accent-border); border-radius: 0 0 12px 12px;
+    }
     .ticket-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .ticket-head .ticket-metodo { width: auto; flex: none; }
+    .ticket-total { margin-left: auto; font-size: 15px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+    /* Computadora: cada perfume en un solo renglón. */
+    @media (min-width: 701px) {
+      .ticket-head { flex-wrap: nowrap; }
+      .ticket-nombre { flex: 1 1 auto; min-width: 120px; }
+      #batch-tbody tr:not(.client-separator) {
+        display: grid; align-items: center; gap: 8px; padding: 8px 12px;
+        grid-template-columns: minmax(140px, 2fr) minmax(120px, 1.3fr) 64px 84px 76px 124px minmax(70px, 1fr) 34px;
+      }
+      #batch-tbody tr:not(.client-separator) > td {
+        display: block; padding: 0 !important; border: none !important; width: auto !important; min-width: 0 !important;
+      }
+      .batch-table td.td-cant { display: flex !important; align-items: center; gap: 4px; }
+      .batch-table td.td-cant::before { content: '×'; color: var(--text-muted); font-size: 13px; }
+      .batch-table td.td-total { text-align: right; font-weight: 700; }
+      .batch-table td.td-perfume input { min-width: 0 !important; }
+    }
     .ticket-head > i { color: var(--accent); font-size: 16px; }
     .ticket-nombre {
       flex: 1 1 200px; min-width: 150px;
@@ -91,8 +130,6 @@
     .ticket-btn:hover { background: var(--accent-soft); }
     .ticket-quitar { border-color: transparent; color: var(--text-muted); }
     .ticket-quitar:hover { color: var(--danger); background: rgba(224,92,92,.08); }
-    /* Los perfumes de cada cliente quedan agrupados bajo su nombre (raya dorada a la izquierda). */
-    #batch-tbody tr:not(.client-separator) > td:first-child { border-left: 3px solid var(--accent-border); padding-left: 8px; }
 
     /* ── Teléfono: cada perfume es una tarjeta, todo grande para el dedo ── */
     @media (max-width: 700px) {
@@ -108,7 +145,10 @@
       #batch-tbody tr.client-separator { display: block; margin-top: 16px; }
       #batch-tbody tr.client-separator:first-child { margin-top: 0; }
       #batch-tbody tr.client-separator td { display: block; border-radius: 12px 12px 0 0; border: 1px solid var(--accent-border) !important; border-bottom: none !important; }
-      .ticket-head { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; }
+      .ticket-head { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; }
+      .ticket-head .ticket-metodo { width: 100%; min-width: 0; }
+      .ticket-total { margin-left: 0; font-size: 16px; padding: 0 2px; }
+      .ticket-head .ticket-btn { padding: 7px 9px; }
       .ticket-head > i { display: none; }
       .ticket-nombre { grid-column: 1 / -1; min-width: 0; min-height: 46px; font-size: 16px; }
       .ticket-metodo, .ticket-btn { min-height: 44px; font-size: 15px; }
@@ -557,6 +597,6 @@ window.buildPerfumePicker = function(wrap, perfumes, onChange) {
   </div>
 </div>
 
-<script type="module" src="../assets/js/ventas.js?v=3.8"></script>
+<script type="module" src="../assets/js/ventas.js?v=3.9"></script>
 </body>
 </html>

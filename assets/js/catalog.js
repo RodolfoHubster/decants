@@ -81,7 +81,10 @@ const TIPOS_PERMITIDOS = [
 
 // ── Auth ───────────────────────────────────────────────
 const adminBtn = document.getElementById('btn-admin');
+if (adminBtn) adminBtn.classList.toggle('visible', esDueno);
 onAuthStateChanged(auth, user => {
+  // Los clientes no ven "Admin": solo tu navegador (fs_dueno) o si hay sesión.
+  if (adminBtn) adminBtn.classList.toggle('visible', esDueno || !!user);
   if (adminBtn) adminBtn.href = user ? './admin/dashboard.html' : './login.html';
   const lbl = document.getElementById('btn-admin-label');
   if (lbl) lbl.textContent = user ? 'Dashboard' : 'Admin';
@@ -714,6 +717,11 @@ async function load() {
     renderHero();
     renderGrid();
     restaurarVuelta();
+    ajustarAnclaCatalogo();
+    if (params.get('buscar') === '1') {
+      document.getElementById('catalogo')?.scrollIntoView({ block: 'start' });
+      document.getElementById('q')?.focus({ preventScroll: true });
+    }
   }
   // El pedido guardado se revisa contra el catálogo de hoy: si cambió un precio
   // o algo se agotó, el WhatsApp ya no sale con datos viejos.
@@ -1046,6 +1054,31 @@ function iniciarAranaScroll() {
   window.addEventListener('resize', mover, { passive: true });
   mover();
 }
+
+/**
+ * El encabezado y la barra de filtros se quedan pegados arriba: al saltar al
+ * catálogo ("Ver catálogo", la lupa) tapaban "Catálogo" y la primera fila.
+ * Se aparta su alto real (cambia entre celular y compu).
+ */
+function ajustarAnclaCatalogo() {
+  const cat = document.getElementById('catalogo');
+  const barra = document.querySelector('.filter-bar');
+  if (!cat || !barra) return;
+  const arriba = parseFloat(getComputedStyle(barra).top) || (document.querySelector('header')?.offsetHeight || 0);
+  cat.style.scrollMarginTop = `${Math.round(arriba + barra.offsetHeight + 8)}px`;
+}
+ajustarAnclaCatalogo();
+window.addEventListener('resize', ajustarAnclaCatalogo, { passive: true });
+
+/** La lupa del encabezado: al catálogo con la búsqueda lista para escribir. */
+window.buscarRapido = () => {
+  const q = document.getElementById('q');
+  if (!q || ES_PRODUCTO) { window.location.href = './index.html?buscar=1#catalogo'; return; }
+  // El foco va dentro del toque: así el celular sí abre el teclado.
+  q.focus({ preventScroll: true });
+  ajustarAnclaCatalogo();
+  document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+};
 
 window.verPaquetesTemporada = () => {
   const tab = document.getElementById('ftab-temporada');
@@ -2261,11 +2294,23 @@ function abrirElige(card, p) {
   });
 }
 
-/** Debajo de la pestaña si cabe, si no arriba; nunca fuera de la pantalla. */
+/**
+ * Lo que de verdad se ve: con el teclado del celular abierto, la parte visible
+ * (visualViewport) es más chica que la ventana.
+ */
+function vistaVisible() {
+  const vv = window.visualViewport;
+  return vv
+    ? { top: vv.offsetTop, bottom: vv.offsetTop + vv.height }
+    : { top: 0, bottom: window.innerHeight };
+}
+
+/** Debajo de la pestaña si cabe, si no arriba; nunca fuera de lo que se ve. */
 function colocarElige() {
   if (!pop || !popCard) return;
   const trig = popCard.querySelector('.card-elige');
   if (!trig) { cerrarElige(); return; }
+  const v = vistaVisible();
   const r = trig.getBoundingClientRect(), rc = popCard.getBoundingClientRect();
   const ancho = Math.min(Math.max(rc.width, 260), window.innerWidth - 20);
   pop.style.width = `${ancho}px`;
@@ -2274,11 +2319,11 @@ function colocarElige() {
   // con desplazamiento adentro (sin tapar la propia pestaña).
   pop.style.maxHeight = '';
   const alto = pop.offsetHeight;
-  const espacioAbajo = window.innerHeight - r.bottom - 16, espacioArriba = r.top - 16;
+  const espacioAbajo = v.bottom - r.bottom - 16, espacioArriba = r.top - v.top - 16;
   const abajo = alto <= espacioAbajo || (alto > espacioArriba && espacioAbajo >= espacioArriba);
   const cabe = Math.min(alto, abajo ? espacioAbajo : espacioArriba);
   pop.style.maxHeight = `${Math.max(160, cabe)}px`;
-  pop.style.top = `${abajo ? r.bottom + 6 : Math.max(10, r.top - cabe - 6)}px`;
+  pop.style.top = `${abajo ? r.bottom + 6 : Math.max(v.top + 10, r.top - cabe - 6)}px`;
   pop.classList.toggle('arriba', !abajo);
 }
 
@@ -2327,8 +2372,32 @@ document.addEventListener('click', e => {
   if (agregarRapido(p, el2.op, el2.color)) confirmarRapida(card);
 }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarElige(); });
-document.addEventListener('scroll', e => { if (pop && !(e.target instanceof Node && pop.contains(e.target))) cerrarElige(); }, { passive: true, capture: true });
-window.addEventListener('resize', () => cerrarElige());
+
+// Buscando en el celular: tocar "Desde", la bolsita o un tamaño no le quita el
+// foco a la búsqueda. Antes el teclado se bajaba, la pantalla cambiaba de alto
+// y el menú se cerraba solo: había que tocar dos veces.
+document.addEventListener('mousedown', e => {
+  const el = e.target instanceof Element ? e.target : null;
+  const activo = document.activeElement;
+  if (el && activo && activo.id === 'q' && el.closest('.card-elige, .card-quick, .elige-pop')) e.preventDefault();
+}, true);
+
+// Al bajar el teclado o desplazarte, el menú sigue a su tarjeta; se cierra
+// solo si la tarjeta sale de la pantalla.
+function reacomodarElige() {
+  if (!pop || !popCard) return;
+  const trig = popCard.querySelector('.card-elige');
+  const r = trig && trig.getBoundingClientRect();
+  const v = vistaVisible();
+  if (!r || r.bottom < v.top || r.top > v.bottom) { cerrarElige(); return; }
+  colocarElige();
+}
+document.addEventListener('scroll', e => { if (pop && !(e.target instanceof Node && pop.contains(e.target))) reacomodarElige(); }, { passive: true, capture: true });
+window.addEventListener('resize', reacomodarElige);
+if (window.visualViewport) {
+  window.visualViewport.addEventListener('resize', reacomodarElige);
+  window.visualViewport.addEventListener('scroll', reacomodarElige);
+}
 
 window.incrementCartItem = key => {
   checkCartTTL();
