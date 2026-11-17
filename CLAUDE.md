@@ -46,6 +46,7 @@ assets/img/marcas/<slug>.png                    ← logos oficiales de las marca
 `notas-olfativas.js` (qué significa cada nota de la pirámide: el globito al pasar el cursor o tocarla; busca alias, la nota contenida más larga y la familia) ·
 `inspirado.js` ("Inspirado en": el original del dupe en `perfume.inspiradoEn`; si está en la tienda enlaza a su página, si no muestra nombre e imagen guardados) ·
 `estado-stock.js` (agotado / por acabarse según lo que queda en la botella en uso y las compradas después; al registrar ventas solo sube, al medir en Estadísticas manda lo medido; `estadoDesfasado` lo usa "Revisar botellas", y las bajadas —agotado → disponible— van sin marcar) ·
+`merma.js` (lo que se va sin registrarse —probadas, uso propio, lo que queda en el embudo—; se aprende de las botellas terminadas con lo registrado, por perfume o tu promedio; solo adelanta "por acabarse" y muestra "≈X con N% de merma", nunca marca agotado) ·
 `filtros-perfumes.js` (filtros, atajos de "Revisar" con conteo y orden del catálogo del panel; se guardan en la sesión y sobreviven al guardar un perfume) ·
 `compra-rapida.js` (la tarjeta ya no lista precios: "Desde $X ▾" despliega tamaños y PRO con color, y la bolsita de la foto agrega; el renglón del carrito lleva la misma `key` que la ficha) ·
 `compartir-perfume.js` (lo que mandas cuando preguntan por un perfume: el texto de "copiar precios" del panel, sin asteriscos, y los datos de la imagen; `VISTA_PREVIA` es la dirección del Worker) ·

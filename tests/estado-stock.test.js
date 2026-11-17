@@ -14,7 +14,7 @@ describe('estadoStockAuto', () => {
     expect(estadoStockAuto(libre, ventas).estado).toBe('agotado');
   });
   test('vender el Resto de la botella en uso la deja en 0', () => {
-    expect(estadoStockAuto(libre, [venta('Resto', { loteId: 'b2' })])).toEqual({ estado: 'agotado', restante: 0, capacidad: 150 });
+    expect(estadoStockAuto(libre, [venta('Resto', { loteId: 'b2' })])).toEqual({ estado: 'agotado', restante: 0, capacidad: 150, restanteEstimado: 0 });
   });
   test('el Resto no agota si hay una botella nueva después de la activa', () => {
     const conNueva = { ...libre, lotes: [...libre.lotes, { id: 'b3', tamano: 100 }] };
@@ -85,5 +85,30 @@ describe('estadoDesfasado (Revisar botellas)', () => {
     expect(estadoDesfasado({ ...libre, estadoStock: 'normal' }, [])).toBeNull();
     expect(estadoDesfasado({ id: 'p', estadoStock: 'agotado' }, [])).toBeNull();
     expect(estadoDesfasado({ ...libre, estadoStock: 'agotado', archivado: true }, [])).toBeNull();
+  });
+});
+
+describe('estadoStockAuto con merma', () => {
+  const p = { id: 'p', loteActivo: 'a', lotes: [{ id: 'a', tamano: 100 }] };
+  const vendidos = ml => [venta('10', { loteId: 'a', cantidad: ml / 10 })];
+  test('80 ml vendidos con 20% de merma: en realidad ya se acabó → por acabarse, no agotado', () => {
+    const r = estadoStockAuto(p, vendidos(80), [], { merma: 0.2 });
+    expect(r.restante).toBe(20);
+    expect(r.restanteEstimado).toBe(0);
+    expect(r.estado).toBe('por_acabarse');
+  });
+  test('sin merma, 80 ml vendidos de 100 sigue disponible', () => {
+    expect(estadoStockAuto(p, vendidos(80)).estado).toBe('normal');
+  });
+  test('70 ml con 20%: quedan ~12.5 → por acabarse antes de tiempo', () => {
+    const r = estadoStockAuto(p, vendidos(70), [], { merma: 0.2 });
+    expect(r.restanteEstimado).toBeCloseTo(12.5, 1);
+    expect(r.estado).toBe('por_acabarse');
+  });
+  test('una botella medida a mano (ajuste) no lleva merma: manda lo medido', () => {
+    const medida = { ...p, lotes: [{ id: 'a', tamano: 100, mlAjuste: 5 }] };
+    const r = estadoStockAuto(medida, vendidos(60), [], { merma: 0.3 });
+    expect(r.restanteEstimado).toBe(35);
+    expect(r.estado).toBe('normal');
   });
 });

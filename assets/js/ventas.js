@@ -8,7 +8,8 @@ import { toast } from './toast.js';
 import { indiceClientes, idCliente, sugerirClientes, buscarCliente, sumarEncargos } from './clientes-util.js?v=4';
 import { modoDeCanal, nombreTicketNuevo, resumenRenglones, totalPorTicket, validarRegistro, moverAlDia, esSellada, tieneCosto, precioAlSellar } from './registro-dia.js?v=4';
 import { claveCanasta, canastaRestante } from './pos-cliente.js?v=2';
-import { estadoStockAuto, siguienteEstado } from './estado-stock.js';
+import { estadoStockAuto, siguienteEstado } from './estado-stock.js?v=3';
+import { mermaGeneral, mermaPara } from './merma.js';
 
 /**
  * Fecha local YYYY-MM-DD. toISOString() da la de UTC: en Tijuana, después de
@@ -2534,10 +2535,13 @@ window.openPackageSelectionModal = (p, onComplete, selectedMl = null) => {
 async function revisarStock(ids, guardadas) {
   const reemplazadas = new Set(guardadas.map(v => v.id).filter(Boolean));
   const todas = [...ventas.filter(v => !reemplazadas.has(v.id)), ...guardadas];
+  // Con la merma (merma.js), el "por acabarse" llega cuando de verdad queda poco.
+  const general = mermaGeneral(perfumes, todas);
   for (const id of new Set(ids.filter(Boolean))) {
     const p = perfumes.find(x => x.id === id);
     if (!p) continue;   // accesorios y perfumes manuales
-    const nuevo = siguienteEstado(p.estadoStock, estadoStockAuto(p, todas).estado, { soloSubir: true });
+    const { merma } = mermaPara(p, todas, [], general);
+    const nuevo = siguienteEstado(p.estadoStock, estadoStockAuto(p, todas, [], { merma }).estado, { soloSubir: true });
     if (!nuevo) continue;
     try {
       await updateDoc(doc(db, 'perfumes', id), { estadoStock: nuevo });

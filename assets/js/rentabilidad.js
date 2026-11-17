@@ -355,7 +355,8 @@ export function consumoPorBotella(p, ventas, consignados = []) {
     const d = porLote.get(l.id);
     const tamano = tamanoDe(l);
     const usado = d.resto ? tamano : Math.min(tamano, Math.max(0, d.ml + (parseFloat(l.mlAjuste) || 0)));
-    return { id: l.id, idx, tamano, usado, restante: Math.max(0, tamano - usado), cerrada: d.resto };
+    // ml: solo lo registrado (ventas, paquetes, puntos externos), sin el ajuste: con eso aprende merma.js.
+    return { id: l.id, idx, tamano, usado, restante: Math.max(0, tamano - usado), cerrada: d.resto, ml: d.ml };
   });
   return { botellas, sinLote };
 }

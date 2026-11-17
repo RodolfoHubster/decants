@@ -5,8 +5,23 @@ import { topVendidos, sinMovimiento, aMs } from './alertas.js';
 import { contextoRentabilidad, resumenGanancia, clientesAtendidos, rentabilidadPorBotella, consumoDePerfume, consumoPorBotella } from './rentabilidad.js';
 import { sumarVisitas } from './visitas.js';
 import { piezasFueraDeBotella, costoProbadores } from './puntos-externos.js';
-import { estadoStockAuto, siguienteEstado, estadoDesfasado, esBajada } from './estado-stock.js?v=2';
+import { estadoStockAuto, siguienteEstado, estadoDesfasado, esBajada } from './estado-stock.js?v=3';
 import { ventasEnBotellaVieja, aplicarMovimientos } from './lotes.js?v=3';
+import { mermaGeneral, mermaPara, usadoConMerma } from './merma.js';
+
+/**
+ * La merma de cada perfume (merma.js) con lo que está cargado: la suya si ya
+ * se terminó alguna botella, si no tu promedio. Se arma una vez por pintada.
+ */
+function calculadoraMerma(consignados) {
+  const general = mermaGeneral(perfumes, ventas, consignados);
+  const cache = new Map();
+  return p => {
+    if (!cache.has(p.id)) cache.set(p.id, mermaPara(p, ventas, consignados, general));
+    return cache.get(p.id);
+  };
+}
+const pctMerma = m => `${Math.round(m * 100)}%`;
 import { toast } from './toast.js';
 import {
   GENEROS, SIN_GENERO, piezasVendidas, filtrarPiezas, resumenPorGenero, rankingPerfumes,
@@ -560,12 +575,15 @@ function renderAlertasInventario() {
 
 function _finishRenderAlertas(consignados, container) {
   const alerts = [];
+  const mermaDe = calculadoraMerma(consignados);
   perfumes.forEach(p => {
     if (p.archivado) return; // Skip archived, but show hidden (activo===false) since they still need restock
     const consumo = consumoDePerfume(p, ventas, consignados);
     const totalCap = consumo.capacidad;
     const sold = Math.round(consumo.usado);
-    const pct = consumo.pct;
+    // Con la merma: lo que en realidad ya se fue de la botella en uso.
+    const st = estadoStockAuto(p, ventas, consignados, { merma: mermaDe(p).merma });
+    const pct = st.capacidad > 0 ? Math.max(consumo.pct, (1 - st.restanteEstimado / st.capacidad) * 100) : consumo.pct;
     
     if (pct >= 85 || p.estadoStock === 'por_acabarse' || p.estadoStock === 'agotado') {
       let sortVal = pct;
@@ -616,6 +634,7 @@ window.renderTable = () => renderProfitability();
 function renderProfitability() {
   // Lo que sigue en puntos externos ya salió de la botella (alertas y tabla igual).
   const fueraDeBotella = piezasFueraDeBotella(puntos);
+  const mermaDe = calculadoraMerma(fueraDeBotella);
   const tbody = document.getElementById('profit-tbody');
   const q = (document.getElementById('f-search')?.value || '').toLowerCase();
   const vista = document.getElementById('f-vista')?.value || 'stock';
@@ -661,10 +680,21 @@ function renderProfitability() {
     // Cada botella con su costo; el renglón del perfume suma todas (antes
     // mostraba solo la activa y no cuadraba con las de abajo).
     const rent = rentabilidadPorBotella({ ...p, lotes }, hist, costosOp, fueraDeBotella);
+    // Merma: en la botella en uso (y las que siguen), cuánto se ha ido de verdad.
+    const { merma, propia } = mermaDe(p);
+    const desdeIdx = rent.enUso ? rent.enUso.idx : rent.botellas.length - 1;
+    const conMerma = b => {
+      if (!merma || b.idx < desdeIdx || b.restoVendido) return '';
+      const l = lotes.find(x => x.id === b.id);
+      const est = usadoConMerma({ usado: b.usado, tamano: b.tamano, ajustada: !!(l && parseFloat(l.mlAjuste)) }, merma);
+      return est - b.usado >= 1
+        ? ` · ≈${Math.round(est)} con ${pctMerma(merma)} de merma${propia ? '' : ' (tu promedio)'}`
+        : '';
+    };
     const loteResults = rent.botellas.map(b => ({
       id: b.id,
       nombre: `Botella #${b.idx + 1} (${new Date(b.fecha).toLocaleDateString('es-MX')})`,
-      progresoTexto: `${Math.round(b.usado)} / ${b.tamano}ml`,
+      progresoTexto: `${Math.round(b.usado)} / ${b.tamano}ml${conMerma(b)}`,
       mlFuera: b.mlFuera,
       progresoPorcentaje: b.progreso,
       costoInversionReal: b.costoReal,
@@ -685,7 +715,7 @@ function renderProfitability() {
       marca: p.marca || '',
       agotado,
       progreso: enUso ? enUso.progreso : 0,
-      progresoTexto: enUso ? `${rent.botellas.length > 1 ? 'Activa: ' : ''}${Math.round(enUso.usado)} / ${enUso.tamano}ml` : '',
+      progresoTexto: enUso ? `${rent.botellas.length > 1 ? 'Activa: ' : ''}${Math.round(enUso.usado)} / ${enUso.tamano}ml${conMerma(enUso)}` : '',
       sumGanancia: rent.total.gananciaReal,
       sumIngreso: rent.total.ingreso,
       sumCostoBotella: rent.total.costoReal,
@@ -943,7 +973,8 @@ window.revisarBotellas = () => {
   });
   // Los estados se calculan como quedarían ya con las ventas en su botella.
   const { ventas: corregidas } = aplicarMovimientos(ventas, mover.flatMap(x => x.movs));
-  const estados = perfumes.map(p => ({ p, d: estadoDesfasado(p, corregidas, consignados) })).filter(x => x.d);
+  const mermaDe = calculadoraMerma(consignados);
+  const estados = perfumes.map(p => ({ p, d: estadoDesfasado(p, corregidas, consignados, { merma: mermaDe(p).merma }) })).filter(x => x.d);
   revision = { mover, estados };
 
   const cuerpo = document.getElementById('revision-cuerpo');
@@ -983,7 +1014,7 @@ window.revisarBotellas = () => {
         return `<label class="rev-item"><input type="checkbox" data-estado="${escR(p.id)}" ${baja ? '' : 'checked'}>
           <div><b>${escR(p.nombre)}</b><small>${escR(p.marca || '')}</small>
             <div class="rev-txt">Marcado <span class="rev-pill ${d.actual}">${ETIQUETA_ESTADO[d.actual] || d.actual}</span> → <span class="rev-pill ${d.sugerido}">${ETIQUETA_ESTADO[d.sugerido]}</span>.
-              A la botella en uso${d.capacidad > 0 ? ' y las que siguen' : ''} les quedan unos <b>${Math.round(d.restante)}</b> de ${Math.round(d.capacidad)} ml.</div>
+              A la botella en uso${d.capacidad > 0 ? ' y las que siguen' : ''} les quedan unos <b>${Math.round(d.restante)}</b> de ${Math.round(d.capacidad)} ml (con tu merma).</div>
             ${baja ? '<div class="rev-ojo"><i class="bi bi-exclamation-triangle"></i> Márcalo solo si de verdad te queda: volverá a salir disponible en la tienda.</div>' : ''}
           </div></label>`;
       }).join('');
@@ -1022,9 +1053,10 @@ window.aplicarRevision = async () => {
     // 2) Estados palomeados, con la cuenta ya corregida.
     const consignados = piezasFueraDeBotella(puntos);
     let estadosCambiados = 0;
+    const mermaDe = calculadoraMerma(consignados);
     for (const pid of pidsEstado) {
       const p = perfumes.find(x => x.id === pid);
-      const d = p && estadoDesfasado(p, ventas, consignados);
+      const d = p && estadoDesfasado(p, ventas, consignados, { merma: mermaDe(p).merma });
       if (!d) continue;
       await updateDoc(doc(db, 'perfumes', pid), { estadoStock: d.sugerido });
       p.estadoStock = d.sugerido;
@@ -1096,7 +1128,8 @@ window.guardarAjusteLiquido = async () => {
     // Agotado / por acabarse con la misma cuenta que la tabla de botellas
     // (estado-stock.js). Lo medido manda: también puede quitar un agotado.
     if (localP) {
-      const { estado } = estadoStockAuto(localP, ventas, piezasFueraDeBotella(puntos));
+      const cons = piezasFueraDeBotella(puntos);
+      const { estado } = estadoStockAuto(localP, ventas, cons, { merma: calculadoraMerma(cons)(localP).merma });
       const nuevo = siguienteEstado(localP.estadoStock, estado);
       if (nuevo) {
         localP.estadoStock = nuevo;

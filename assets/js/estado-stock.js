@@ -13,34 +13,50 @@
  * muestra la tabla de botellas: ventas, paquetes, puntos externos y ajustes.
  */
 import { consumoPorBotella, consumoDePerfume } from './rentabilidad.js';
+import { usadoConMerma } from './merma.js';
 
 /** Por debajo de esta fracción de lo que queda, "por acabarse" (el 85% usado de antes). */
 export const UMBRAL_POR_ACABARSE = 0.15;
 
 const NIVEL = { normal: 0, por_acabarse: 1, agotado: 2 };
 
+const ajustada = (p, id) => {
+  const l = (p && Array.isArray(p.lotes) ? p.lotes : []).find(x => x && x.id === id);
+  return !!(l && parseFloat(l.mlAjuste));
+};
+
 /**
  * Lo que queda en la botella en uso y las que siguen.
- * @returns {{estado:'normal'|'por_acabarse'|'agotado', restante:number, capacidad:number}}
+ *
+ * Con `merma` (merma.js) también se calcula lo que queda de verdad
+ * (`restanteEstimado`): con eso se avisa "por acabarse" a tiempo. "Agotado"
+ * sigue saliendo solo de lo registrado, para no esconder un perfume que
+ * todavía tiene líquido.
+ * @param {{merma?:number}} [opciones]
+ * @returns {{estado:'normal'|'por_acabarse'|'agotado', restante:number, capacidad:number, restanteEstimado:number}}
  */
-export function estadoStockAuto(p, ventas = [], consignados = []) {
+export function estadoStockAuto(p, ventas = [], consignados = [], { merma = 0 } = {}) {
   const { botellas, sinLote } = consumoPorBotella(p, ventas, consignados);
-  let restante, capacidad;
+  let restante, capacidad, restanteEstimado;
   if (botellas.length) {
     const i = botellas.findIndex(b => b.id === p.loteActivo);
     const vigentes = botellas.slice(i === -1 ? botellas.length - 1 : i);
     restante = vigentes.reduce((s, b) => s + b.restante, 0);
     capacidad = vigentes.reduce((s, b) => s + b.tamano, 0);
+    restanteEstimado = vigentes.reduce((s, b) => s + Math.max(0, b.tamano - usadoConMerma({
+      usado: b.usado, tamano: b.tamano, cerrada: b.cerrada, ajustada: ajustada(p, b.id),
+    }, merma)), 0);
   } else {
     // Perfumes de antes de los lotes: una sola botella suelta.
     const c = consumoDePerfume(p, ventas, consignados);
     capacidad = c.capacidad;
     restante = sinLote.resto ? 0 : Math.max(0, c.capacidad - c.usado);
+    restanteEstimado = sinLote.resto ? 0 : Math.max(0, c.capacidad - usadoConMerma({ usado: c.usado, tamano: c.capacidad }, merma));
   }
-  if (!(capacidad > 0)) return { estado: 'normal', restante: 0, capacidad: 0 };
+  if (!(capacidad > 0)) return { estado: 'normal', restante: 0, capacidad: 0, restanteEstimado: 0 };
   const estado = restante <= 0 ? 'agotado'
-    : restante <= capacidad * UMBRAL_POR_ACABARSE ? 'por_acabarse' : 'normal';
-  return { estado, restante, capacidad };
+    : restanteEstimado <= capacidad * UMBRAL_POR_ACABARSE ? 'por_acabarse' : 'normal';
+  return { estado, restante, capacidad, restanteEstimado };
 }
 
 /**
@@ -66,12 +82,12 @@ export function siguienteEstado(actual, calculado, { soloSubir = false } = {}) {
  * (tamaño) o si está archivado.
  * @returns {null|{actual:string, sugerido:string, restante:number, capacidad:number}}
  */
-export function estadoDesfasado(p, ventas = [], consignados = []) {
+export function estadoDesfasado(p, ventas = [], consignados = [], opciones = {}) {
   if (!p || p.archivado === true || p.isAccesorio) return null;
-  const r = estadoStockAuto(p, ventas, consignados);
+  const r = estadoStockAuto(p, ventas, consignados, opciones);
   if (!(r.capacidad > 0)) return null;
   const sugerido = siguienteEstado(p.estadoStock, r.estado);
-  return sugerido ? { actual: p.estadoStock || 'normal', sugerido, restante: r.restante, capacidad: r.capacidad } : null;
+  return sugerido ? { actual: p.estadoStock || 'normal', sugerido, restante: r.restanteEstimado, capacidad: r.capacidad } : null;
 }
 
 /** ¿El cambio baja la gravedad (agotado → disponible)? Esos se revisan a mano. */
