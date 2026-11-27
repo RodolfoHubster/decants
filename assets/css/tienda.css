@@ -160,6 +160,65 @@ header {
   color:var(--text); font-size:17px; cursor:pointer; transition:background .18s;
 }
 .btn-buscar:hover { background:rgba(255,255,255,.1); }
+
+/* ══ Buscador rápido (la lupa): encima de la página, resultados al instante ══ */
+html.bq-abierto, html.bq-abierto body { overflow:hidden; }
+.bq {
+  position:fixed; inset:0; z-index:3000;
+  background:rgba(8,7,5,.72);
+  -webkit-backdrop-filter:blur(6px); backdrop-filter:blur(6px);
+  display:flex; justify-content:center; align-items:flex-start;
+}
+.bq[hidden] { display:none; }
+.bq-caja {
+  width:100%; max-width:560px; margin-top:72px;
+  display:flex; flex-direction:column; max-height:calc(100dvh - 96px);
+  background:var(--card); border:1px solid var(--gold-b); border-radius:16px;
+  box-shadow:0 24px 60px rgba(0,0,0,.6); overflow:hidden;
+  animation:bq-entra .18s var(--ease) both;
+}
+@keyframes bq-entra { from { opacity:0; transform:translateY(-8px); } to { opacity:1; transform:none; } }
+.bq-barra { display:flex; align-items:center; gap:10px; padding:12px 14px; border-bottom:1px solid var(--border); }
+.bq-barra > i { color:var(--gold); font-size:17px; }
+.bq-input {
+  flex:1; min-width:0; background:transparent; border:none; outline:none;
+  color:var(--text); font:inherit; font-size:16px; padding:6px 0;
+}
+.bq-input::placeholder { color:var(--muted); }
+.bq-cerrar { background:none; border:none; color:var(--muted); font:inherit; font-size:13.5px; cursor:pointer; padding:6px 2px; }
+.bq-cerrar:hover { color:var(--text); }
+.bq-lista { overflow-y:auto; padding:6px; overscroll-behavior:contain; }
+.bq-titulo { font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); margin:8px 10px 4px; }
+.bq-item {
+  display:flex; align-items:center; gap:12px; padding:8px 10px; border-radius:12px;
+  color:var(--text); text-decoration:none;
+}
+.bq-item:hover, .bq-item:focus-visible { background:rgba(255,255,255,.05); outline:none; }
+.bq-img {
+  width:48px; height:48px; flex:none; border-radius:10px; overflow:hidden;
+  background:rgba(255,255,255,.04); display:flex; align-items:center; justify-content:center; color:var(--muted);
+}
+.bq-img img { width:100%; height:100%; object-fit:cover; display:block; }
+.bq-txt { flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+.bq-txt b { font-size:14px; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.bq-txt small { font-size:10.5px; color:var(--gold); letter-spacing:.07em; text-transform:uppercase; }
+.bq-precio { font-size:11.5px; color:var(--muted); white-space:nowrap; }
+.bq-precio b { color:var(--text); font-size:14px; font-weight:700; }
+.bq-agotado { font-size:11px; color:var(--muted); border:1px solid var(--border); border-radius:99px; padding:2px 9px; white-space:nowrap; }
+.bq-item.agotado .bq-img, .bq-item.agotado .bq-txt { opacity:.5; }
+.bq-todos {
+  display:flex; align-items:center; justify-content:center; gap:6px; margin:6px; padding:11px;
+  border-radius:12px; border:1px solid var(--gold-b); color:var(--gold); text-decoration:none;
+  font-size:13.5px; font-weight:600;
+}
+.bq-todos:hover { background:var(--gold-s); }
+.bq-vacio { text-align:center; padding:26px 16px; color:var(--muted); font-size:14px; }
+.bq-vacio a { display:inline-flex; gap:8px; align-items:center; margin-top:10px; color:#25D366; text-decoration:none; font-weight:600; }
+.bq-nota { padding:18px; text-align:center; color:var(--muted); font-size:13px; }
+@media (max-width:599px) {
+  /* Celular: de arriba hacia abajo, a todo lo ancho, como el buscador de una app */
+  .bq-caja { margin-top:0; max-height:100dvh; border-radius:0 0 18px 18px; border-top:none; }
+}
 .btn-cart-header {
   position:relative; width:40px; height:40px;
   border-radius:10px;
@@ -434,6 +493,59 @@ header {
   .hero-shot img { animation:none; }
   .hero-fantasma { display:none; }
   .hero-shot:hover { transform:none; }
+}
+
+/* ══ Celular: inicio compacto ══
+   Antes había casi dos pantallas de scroll antes del primer perfume: el texto,
+   los botones apilados, las 4 ventajas en cuadrícula y el escaparate en grande.
+   Ahora el texto va corto, los botones lado a lado, las ventajas en una tira
+   que se desliza y el escaparate como una tarjeta horizontal (sigue pasando
+   solo y se puede deslizar). */
+@media (max-width:599px) {
+  .hero { padding:20px 16px 22px; }
+  /* minmax(0,…) y min-width:0: la tira de ventajas (que no se parte) no debe ensanchar la columna */
+  .hero-inner { gap:0; grid-template-columns:minmax(0, 1fr); }
+  .hero-copy { min-width:0; }
+  .hero-badge { display:none; }
+  .hero h1 { font-size:1.75rem; margin-bottom:8px; }
+  .hero p.hero-sub { font-size:13.5px; line-height:1.5; margin-bottom:14px; }
+  .hero-sub .sub-larga { display:none; }
+  .hero-stats { margin-bottom:14px; }
+  .hstat { padding:8px 6px; }
+  .hstat-num { font-size:17px; }
+  .hero-ctas { display:flex; gap:8px; margin-bottom:14px; }
+  .hcta { flex:1; height:44px; padding:0 10px; font-size:13px; }
+  .hero-features {
+    display:flex; flex-wrap:nowrap; justify-content:flex-start; overflow-x:auto; gap:8px; max-width:none;
+    margin:0 -16px; padding:0 16px; scrollbar-width:none;
+  }
+  .hero-features::-webkit-scrollbar { display:none; }
+  .hfeat { flex:none; flex-direction:row; gap:7px; padding:6px 12px 6px 6px; border-radius:99px; }
+  .hfeat-icon { width:26px; height:26px; font-size:12px; }
+  .hfeat-text { font-size:11.5px; white-space:nowrap; }
+  .hfeat-text br { display:none; }
+
+  .hero-visual { max-width:460px; margin:16px auto 0; }
+  .hero-shot { aspect-ratio:auto; height:112px; border-radius:14px; box-shadow:0 10px 26px rgba(0,0,0,.45); }
+  .hero-shot:hover { transform:none; }
+  .hero-shot img, .hero-shot .hero-fantasma {
+    position:absolute; inset:auto; left:8px; top:8px; width:96px; height:96px; border-radius:10px;
+  }
+  .hero-col-chip { top:14px; left:118px; }
+  .hero-shot-tag {
+    left:118px; right:44px; top:40px; bottom:auto;
+    padding:0; background:none; text-align:left;
+  }
+  .hero-shot-nombre { font-size:15px; line-height:1.25; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+  /* La flecha de la derecha es la de verdad (pasa al siguiente); la de la
+     izquierda se quita: para regresar se desliza. */
+  .hero-nav-prev { display:none; }
+  .hero-frame .hero-nav.hero-nav-next {
+    right:2px; width:42px; height:42px; opacity:1;
+    background:none; border:none; -webkit-backdrop-filter:none; backdrop-filter:none;
+    color:var(--gold); font-size:17px;
+  }
+  .hero-segs { margin-top:10px; }
 }
 
 /* Tablet: un poco más grande */

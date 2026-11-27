@@ -26,7 +26,10 @@ assets/js/*.js                                  ← un módulo por página + mó
 assets/css/*.css                                ← variables.css + global.css + uno por página
 firestore.rules                                 ← reglas de seguridad
 tests/*.test.js                                 ← Jest, importan los módulos puros
-cloudflare/vista-previa.js                      ← Worker (se pega a mano en Cloudflare, no se publica con el push)
+cloudflare/vista-previa.js                      ← Worker (se pega a mano en Cloudflare, no se publica con el push):
+                                                  vista previa con foto en ver.fitoscents.com/<slug> y, como ruta
+                                                  fitoscents.com/producto.html* (nube naranja, SSL "Full"), en el link
+                                                  de la tienda; a personas y a Google les pasa la página de siempre
 assets/fonts/*.ttf                              ← Poppins y Playfair para el catálogo PDF (jsPDF necesita TTF)
 assets/img/marcas/<slug>.png                    ← logos oficiales de las marcas, silueta blanca (el PDF la pinta dorada)
 ```
@@ -57,7 +60,9 @@ assets/img/marcas/<slug>.png                    ← logos oficiales de las marca
 `newsletter.js` (validar correo, documento `suscriptores/<correo>`, armar el correo de novedades para Brevo) ·
 `estadisticas-ventas.js` (qué se mueve: piezas por perfume, género, talla y día; incluye perfumes completos de ventas y encargos entregados) ·
 `esqueleto.js` (esqueletos de carga del panel: un contenedor pide el suyo con `data-esq="tabla:10:8:foto"`, `tarjetas:6:150` o `lista:5:44` y `arranque-panel.js` lo pinta; las ruedas son solo para botones) · `arranque-panel.js` (DOM: lo primero que corre en cada página del panel, sin esperar a Firebase: esqueletos, cifras "$0"/"0 perfumes" → barra, filtros del celular, vista de Perfumes y la búsqueda guardada de `<input data-recordar="clave:campo">`; lo que escribas mientras carga manda sobre lo guardado) · `prueba-estres.js` (`?estres=1` en Live Server agrega productos exagerados en memoria para probar la tienda) ·
-`ia-perfume.js` (prompt de la IA de decants) · `ia-completos.js` (prompt de la IA de perfumes completos: presentaciones que existen, precio de mercado en México y sugerido; descarta precios fuera de rango)
+`ia-perfume.js` (prompt de la IA de decants) · `ia-completos.js` (prompt de la IA de perfumes completos: presentaciones que existen, precio de mercado en México y sugerido; descarta precios fuera de rango) ·
+`completo-decant.js` (botella completa ↔ decant: al dar de alta una completa se elige el decant y se llena la ficha sin IA —notas, duración y estela salen de la descripción con `ficha.js`—; se liga por `perfumes_completos.decantId`, las viejas por nombre y marca; en la página del decant, "También lo tenemos completo" o "¿Lo buscas en botella completa?" por WhatsApp) ·
+`entregas.js` (zonas de entrega por distancia con su costo y formas de pago de las completas, en `config/tienda.entregaCompletos`; cada botella trae todo marcado y guarda lo desmarcado en `sinZonas`/`sinPagos`, así una zona nueva les llega a todas)
 
 **Página de producto:** `producto.html` carga el mismo `catalog.js` con `<body data-pagina="producto">`
 (`ES_PRODUCTO`); la ficha es el marcado del antiguo modal (`#modal`) mostrado como página. Las tarjetas
@@ -65,9 +70,10 @@ son `<a href="producto.html?p=...">` y los links viejos `#/perfumes/slug` rediri
 el carrito, el pie y la decoración de temporada están **duplicados en index.html y producto.html**
 (en PC, `colocarFichaEnPagina` baja la pirámide y los perfumes de un paquete a franjas a todo lo ancho):
 un cambio ahí va en los dos. Los estilos de la tienda viven en `assets/css/tienda.css` (antes inline).
-En el encabezado, **"Admin" solo se ve en el navegador del dueño** (`fs_dueno`) o con sesión; los clientes ven la lupa (`buscarRapido`). Saltar a `#catalogo` aparta el alto de lo pegado arriba (`ajustarAnclaCatalogo`). El menú "Desde $X" no le quita el foco a la búsqueda y se acomoda (no se cierra) con el teclado y el scroll.
+En el encabezado, **"Admin" solo se ve en el navegador del dueño** (`fs_dueno`) o con sesión; los clientes ven la lupa (`buscarRapido`), que abre el **buscador rápido** encima de la página (resultados al instante con foto, marca y "Desde $X"; vacío = "Lo más buscado"; `search-engine.js → buscarProductos`, `populares`). En el celular (≤599 px) el inicio va compacto: botones lado a lado, ventajas en tira deslizable y el escaparate como tarjeta horizontal. Saltar a `#catalogo` aparta el alto de lo pegado arriba (`ajustarAnclaCatalogo`). El menú "Desde $X" no le quita el foco a la búsqueda y se acomoda (no se cierra) con el teclado y el scroll.
 
-`config/costosOperativos` es **privado**; la tienda solo lee `config/tienda` (`disable2ml`, `reforzadaVenta`, `temporada`).
+`config/costosOperativos` es **privado**; la tienda solo lee `config/tienda` (`disable2ml`, `reforzadaVenta`, `temporada`, `entregaCompletos`).
+`perfumes-completos.html?p=<id>` abre esa botella (es el link de "También lo tenemos completo").
 
 **Patrón del proyecto: la lógica testeable se extrae a un módulo puro que el test
 importa de verdad.** Nunca copies la lógica dentro del spec — si necesitas probar algo

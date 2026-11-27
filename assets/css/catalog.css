@@ -902,6 +902,26 @@ a.insp-card:active { transform: scale(.98); }
 .insp-ir i { font-size: 11px; transition: transform .2s; display: inline-block; }
 a.insp-card:hover .insp-ir i { transform: translateX(3px); }
 
+/* Botella completa del mismo perfume (catalog.js → pintarCompleto) */
+.modal-completo { margin: -8px 0 18px; }
+.modal-inspirado[hidden] + .modal-completo { margin-top: 4px; }
+.modal-completo[hidden] { display: none; }
+.completo-icono { background: rgba(201,168,76,.12); }
+.completo-card .insp-txt small { letter-spacing: .06em; }
+.completo-card .insp-txt em strong { color: #c9a84c; font-weight: 700; }
+.completo-icono i { font-size: 24px; }
+.completo-pregunta {
+  display: flex; align-items: center; gap: 10px; padding: 10px 14px;
+  border-radius: 12px; border: 1px dashed rgba(201,168,76,.35);
+  color: #cfc8b8; font-size: 13.5px; line-height: 1.35; text-decoration: none;
+  transition: border-color .2s, background .2s;
+}
+.completo-pregunta > i:first-child { color: #c9a84c; font-size: 17px; flex-shrink: 0; }
+.completo-pregunta > i:last-child { margin-left: auto; color: #25D366; font-size: 17px; flex-shrink: 0; }
+.completo-pregunta b { color: #ece6d8; font-weight: 600; }
+.completo-pregunta u { color: #c9a84c; text-decoration: none; font-weight: 600; white-space: nowrap; }
+.completo-pregunta:hover { border-color: rgba(201,168,76,.6); background: rgba(201,168,76,.06); }
+
 .medidores { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .medidor {
   padding: 10px 12px; border-radius: 12px;
@@ -1781,9 +1801,10 @@ footer p { font-size: 13px; color: var(--muted); }
   border-radius: 14px !important;
   box-shadow: 0 12px 36px rgba(0,0,0,.85) !important;
   font-family: 'Poppins', sans-serif !important;
-  padding: 18px 20px !important;
-  max-width: 300px !important;
-  min-width: 240px !important;
+  padding: 22px 24px 20px !important;
+  width: 380px !important;
+  max-width: calc(100vw - 24px) !important;
+  min-width: 0 !important;
   text-align: center !important;
 }
 
@@ -1793,11 +1814,11 @@ footer p { font-size: 13px; color: var(--muted); }
   display: block !important;
   color: #c9a84c !important;
   font-family: 'Poppins', sans-serif !important;
-  font-size: 15px !important;
+  font-size: 19px !important;
   font-weight: 600 !important;
-  line-height: 1.35 !important;
-  margin: 0 0 10px 0 !important;
-  padding: 0 24px !important;
+  line-height: 1.3 !important;
+  margin: 0 0 12px 0 !important;
+  padding: 0 26px !important;
   text-align: center !important;
   border: none !important;
 }
@@ -1808,7 +1829,7 @@ footer p { font-size: 13px; color: var(--muted); }
   display: block !important;
   color: rgba(237,233,225,.85) !important;
   font-family: 'Poppins', sans-serif !important;
-  font-size: 13px !important;
+  font-size: 15.5px !important;
   line-height: 1.6 !important;
   margin: 0 !important;
   padding: 0 !important;
@@ -1819,14 +1840,14 @@ footer p { font-size: 13px; color: var(--muted); }
 .driver-popover.driverjs-theme .driver-popover-close-btn {
   all: unset !important;
   position: absolute !important;
-  top: 12px !important;
-  right: 14px !important;
-  width: 24px !important;
-  height: 24px !important;
+  top: 10px !important;
+  right: 10px !important;
+  width: 34px !important;
+  height: 34px !important;
   display: flex !important;
   align-items: center !important;
   justify-content: center !important;
-  font-size: 18px !important;
+  font-size: 22px !important;
   color: #8a8880 !important;
   cursor: pointer !important;
   border-radius: 6px !important;
@@ -1844,7 +1865,7 @@ footer p { font-size: 13px; color: var(--muted); }
   display: flex !important;
   align-items: center !important;
   justify-content: space-between !important;
-  margin-top: 16px !important;
+  margin-top: 20px !important;
   padding: 0 !important;
   border: none !important;
   background: transparent !important;
@@ -1854,7 +1875,7 @@ footer p { font-size: 13px; color: var(--muted); }
 /* ── Progress text ── */
 .driver-popover.driverjs-theme .driver-popover-progress-text {
   color: #8a8880 !important;
-  font-size: 11px !important;
+  font-size: 13px !important;
   font-weight: 500 !important;
   white-space: nowrap !important;
 }
@@ -1863,7 +1884,7 @@ footer p { font-size: 13px; color: var(--muted); }
 .driver-popover.driverjs-theme .driver-popover-navigation-btns {
   all: unset !important;
   display: flex !important;
-  gap: 6px !important;
+  gap: 8px !important;
 }
 
 /* ── Prev / Next buttons ── */
@@ -1873,10 +1894,12 @@ footer p { font-size: 13px; color: var(--muted); }
   display: inline-flex !important;
   align-items: center !important;
   justify-content: center !important;
-  padding: 7px 14px !important;
-  border-radius: 8px !important;
+  min-height: 44px !important;
+  box-sizing: border-box !important;
+  padding: 0 18px !important;
+  border-radius: 10px !important;
   font-family: 'Poppins', sans-serif !important;
-  font-size: 12px !important;
+  font-size: 14.5px !important;
   font-weight: 600 !important;
   cursor: pointer !important;
   transition: all .15s !important;
@@ -1899,6 +1922,13 @@ footer p { font-size: 13px; color: var(--muted); }
 .driver-popover.driverjs-theme .driver-popover-next-btn:hover {
   background: rgba(201,168,76,.25) !important;
   color: #e0b95a !important;
+}
+
+/* driver.js esconde un botón con style="display:none" (o lo desactiva en el
+   primer paso); el display !important de arriba lo volvía a mostrar. */
+.driver-popover.driverjs-theme .driver-popover-navigation-btns button[style*="none"],
+.driver-popover.driverjs-theme .driver-popover-btn-disabled {
+  display: none !important;
 }
 
 /* ── Arrow ── */

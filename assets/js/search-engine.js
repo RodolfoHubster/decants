@@ -147,5 +147,38 @@ export function puntajeBusqueda(query, campos) {
   return mejor;
 }
 
+/**
+ * El buscador rápido de la tienda (la lupa): lo que coincide, de mejor a peor
+ * coincidencia y lo agotado al final; en empate, como venía. Solo los primeros
+ * `limite`; `total` dice cuántos hay en todo el catálogo.
+ * @param {Array} items
+ * @param {string} q
+ * @param {{limite?:number, agotado?:(p)=>boolean}} [op]
+ * @returns {{lista:Array, total:number}}
+ */
+export function buscarProductos(items, q, { limite = 8, agotado = () => false } = {}) {
+  const query = String(q || '').trim();
+  if (!query) return { lista: [], total: 0 };
+  const hits = [];
+  (items || []).forEach((p, i) => {
+    if (!p) return;
+    const campos = [p.nombre || '', `${p.marca || ''} ${p.nombre || ''}`];
+    if (!matchSearch(query, campos[1])) return;
+    hits.push({ p, i, pts: puntajeBusqueda(query, campos), ag: agotado(p) ? 1 : 0 });
+  });
+  hits.sort((a, b) => a.ag - b.ag || b.pts - a.pts || a.i - b.i);
+  return { lista: hits.slice(0, limite).map(h => h.p), total: hits.length };
+}
+
+/** Con la caja vacía: lo más visto de la tienda (sin agotados). */
+export function populares(items, n = 6, agotado = () => false) {
+  return (items || [])
+    .filter(p => p && !agotado(p))
+    .map((p, i) => ({ p, i }))
+    .sort((a, b) => (Number(b.p.clicks) || 0) - (Number(a.p.clicks) || 0) || a.i - b.i)
+    .slice(0, n)
+    .map(x => x.p);
+}
+
 // Adjuntar a window para disponibilidad global en entornos mixtos
 if (typeof window !== "undefined") window.matchSearch = matchSearch;

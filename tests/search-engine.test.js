@@ -1,4 +1,4 @@
-import { matchSearch, puntajeBusqueda } from '../assets/js/search-engine.js';
+import { matchSearch, puntajeBusqueda, buscarProductos, populares } from '../assets/js/search-engine.js';
 
 describe('matchSearch', () => {
   test('lo de siempre: parte del nombre, sin acentos ni mayúsculas', () => {
@@ -53,5 +53,33 @@ describe('puntajeBusqueda', () => {
   test('lo que no coincide vale 0', () => {
     expect(pts('khamrah', leBeau)).toBe(0);
     expect(puntajeBusqueda('', ['x'])).toBe(0);
+  });
+});
+
+describe('buscador de la lupa', () => {
+  const items = [
+    { id: 'a', nombre: 'Hawas for him', marca: 'Rasasi', clicks: 40 },
+    { id: 'b', nombre: 'Hawas Ice', marca: 'Rasasi', clicks: 90 },
+    { id: 'c', nombre: 'Scandal', marca: 'Jean Paul Gaultier', clicks: 70 },
+    { id: 'd', nombre: 'Hawas Elixir', marca: 'Rasasi', clicks: 10, agotado: true },
+    { id: 'e', nombre: 'Odyssey', marca: 'Armaf', clicks: 5 },
+  ];
+  const agotado = p => !!p.agotado;
+  test('primero lo que más coincide; lo agotado al final', () => {
+    const r = buscarProductos(items, 'hawas ice', { agotado });
+    expect(r.lista.map(p => p.id)).toEqual(['b']);
+    expect(buscarProductos(items, 'hawas', { agotado }).lista.map(p => p.id)).toEqual(['a', 'b', 'd']);
+  });
+  test('por marca y con límite; total dice cuántos hay', () => {
+    const r = buscarProductos(items, 'rasasi', { limite: 2, agotado });
+    expect(r.lista).toHaveLength(2);
+    expect(r.total).toBe(3);
+  });
+  test('vacío o sin coincidencias', () => {
+    expect(buscarProductos(items, '  ')).toEqual({ lista: [], total: 0 });
+    expect(buscarProductos(items, 'zzzz')).toEqual({ lista: [], total: 0 });
+  });
+  test('populares: lo más visto, sin agotados', () => {
+    expect(populares(items, 3, agotado).map(p => p.id)).toEqual(['b', 'c', 'a']);
   });
 });

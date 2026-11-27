@@ -23,10 +23,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&family=Playfair+Display:ital,wght@0,600;1,500&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.0/font/bootstrap-icons.css">
-  <link rel="stylesheet" href="./assets/css/catalog.css?v=5.8">
+  <link rel="stylesheet" href="./assets/css/catalog.css?v=6.1">
   <!-- Temporadas: sus reglas solo aplican con html[data-temporada]; fuera de fechas no cambia nada. -->
   <link rel="stylesheet" href="./assets/css/temporada-halloween.css?v=6">
-  <link rel="stylesheet" href="./assets/css/tienda.css?v=4">
+  <link rel="stylesheet" href="./assets/css/tienda.css?v=6">
   <link rel="stylesheet" href="./assets/css/producto.css?v=15">
 </head>
 <body data-pagina="producto">
@@ -58,7 +58,7 @@
         <i class="bi bi-collection-fill"></i>
         <span class="btn-completos-text">Perfumes</span>
       </a>
-      <!-- Buscar: lleva al catálogo con la búsqueda lista -->
+      <!-- Buscar: abre el buscador rápido encima de la página -->
       <button type="button" class="btn-buscar" onclick="buscarRapido()" aria-label="Buscar perfume">
         <i class="bi bi-search"></i>
       </button>
@@ -153,6 +153,8 @@
         <div class="modal-desc"  id="modal-desc"></div>
         <button class="modal-desc-more" id="modal-desc-more" type="button" hidden>Ver más</button>
         <div class="modal-inspirado" id="modal-inspirado" hidden></div>
+        <!-- Botella completa del mismo perfume (catalog.js → pintarCompleto) -->
+        <div class="modal-completo" id="modal-completo" hidden></div>
         <div class="modal-ficha" id="modal-ficha" hidden></div>
         <div id="modal-paquete-items" style="display:none"></div>
         <div class="modal-sizes-row">
@@ -401,7 +403,7 @@
 </footer>
 
 
-<script type="module" src="./assets/js/catalog.js?v=2.65"></script>
+<script type="module" src="./assets/js/catalog.js?v=2.68"></script>
 
 <script>
 (function(){

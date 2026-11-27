@@ -50,6 +50,7 @@ import { precargarImagen } from './imagenes.js';
 import { parsearFicha } from './ficha.js';
 import { significadoNota } from './notas-olfativas.js';
 import { resolverInspirado } from './inspirado.js?v=2';
+import { completoVisible, resumenCompleto, mensajeBuscaCompleto } from './completo-decant.js';
 import { opcionesRapidas, precioDesde, eleccionCompleta, itemRapido } from './compra-rapida.js?v=2';
 import { CLAVE_DUENO, CLAVE_ULTIMO_DIA, diaLocal, debeContar } from './visitas.js';
 import { temporadaVigente, temporadaSimulada, paquetesDeTemporada, seleccionRequerida, ofreceTrucoOTrato, varianteModal, progresoScroll } from './temporada.js?v=2';
@@ -653,6 +654,7 @@ async function load() {
 
   all = datos.all;
   catalogoCargado = true;
+  if (buscador && !buscador.hidden) pintarBuscador();
   if (hayEstres()) {
     const { productosEstres } = await import('./prueba-estres.js');
     all = [...productosEstres(all), ...all];
@@ -1070,15 +1072,122 @@ function ajustarAnclaCatalogo() {
 ajustarAnclaCatalogo();
 window.addEventListener('resize', ajustarAnclaCatalogo, { passive: true });
 
-/** La lupa del encabezado: al catálogo con la búsqueda lista para escribir. */
-window.buscarRapido = () => {
-  const q = document.getElementById('q');
-  if (!q || ES_PRODUCTO) { window.location.href = './index.html?buscar=1#catalogo'; return; }
-  // El foco va dentro del toque: así el celular sí abre el teclado.
-  q.focus({ preventScroll: true });
+// ── Buscador rápido (la lupa del encabezado) ─────────────────────────────
+// Se abre encima de la página con la búsqueda lista: resultados al instante
+// con foto, marca y "Desde $X", y tocar uno lleva a su página. Antes la lupa
+// te bajaba al catálogo y había que buscar con el teclado tapando la lista.
+let buscador = null;
+let buscadorEnHistorial = false;
+
+function itemBuscador(p) {
+  const agotado = agotadoEnTienda(p);
+  const desde = minPrecio(p);
+  const precio = agotado
+    ? '<span class="bq-agotado">Agotado</span>'
+    : (desde < 9999 ? `<span class="bq-precio">Desde <b>$${desde}</b></span>` : '');
+  const img = p.imagen ? `<img src="${imgCart(p.imagen)}" alt="" loading="lazy" decoding="async">` : '<i class="bi bi-droplet"></i>';
+  const marca = p.tipo === 'paquete' ? 'Paquete' : (p.marca || '');
+  return `<a class="bq-item${agotado ? ' agotado' : ''}" href="${rutaProducto(p)}">
+    <span class="bq-img">${img}</span>
+    <span class="bq-txt"><b>${escFicha(p.nombre)}</b><small>${escFicha(marca)}</small></span>
+    ${precio}</a>`;
+}
+
+function pintarBuscador() {
+  if (!buscador) return;
+  const lista = buscador.querySelector('.bq-lista');
+  const q = buscador.querySelector('.bq-input').value.trim();
+  if (!catalogoCargado) { lista.innerHTML = '<p class="bq-nota">Cargando el catálogo…</p>'; return; }
+  if (!q) {
+    const pop = populares(all, 6, agotadoEnTienda);
+    lista.innerHTML = pop.length ? `<p class="bq-titulo">Lo más buscado</p>${pop.map(itemBuscador).join('')}` : '';
+    return;
+  }
+  const { lista: res, total } = buscarProductos(all, q, { limite: 8, agotado: agotadoEnTienda });
+  if (!res.length) {
+    const wa = `https://wa.me/526648162623?text=${encodeURIComponent(`Hola, ¿tienen ${q}?`)}`;
+    lista.innerHTML = `<div class="bq-vacio"><p>No encontramos “${escFicha(q)}”.</p>
+      <a href="${wa}" target="_blank" rel="noopener"><i class="bi bi-whatsapp"></i> Pregúntanos si lo conseguimos</a></div>`;
+    return;
+  }
+  lista.innerHTML = res.map(itemBuscador).join('') + (total > res.length
+    ? `<a href="#catalogo" class="bq-todos" data-ver-todos>Ver los ${total} resultados <i class="bi bi-arrow-right"></i></a>` : '');
+}
+
+/** "Ver los N resultados": la misma búsqueda en el catálogo de abajo. */
+function verTodosEnCatalogo(q) {
+  cerrarBuscador();
+  const qEl = document.getElementById('q');
+  if (ES_PRODUCTO || !qEl) { window.location.href = `./index.html?q=${encodeURIComponent(q)}#catalogo`; return; }
+  qEl.value = q;
+  renderGrid();
   ajustarAnclaCatalogo();
   document.getElementById('catalogo')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+function crearBuscador() {
+  if (buscador) return buscador;
+  buscador = document.createElement('div');
+  buscador.className = 'bq';
+  buscador.hidden = true;
+  buscador.setAttribute('role', 'dialog');
+  buscador.setAttribute('aria-modal', 'true');
+  buscador.setAttribute('aria-label', 'Buscar perfume');
+  buscador.innerHTML = `
+    <div class="bq-caja">
+      <div class="bq-barra">
+        <i class="bi bi-search" aria-hidden="true"></i>
+        <input class="bq-input" type="search" placeholder="Busca un perfume o marca…" autocomplete="off"
+               enterkeyhint="search" aria-label="Buscar perfume o marca">
+        <button type="button" class="bq-cerrar">Cerrar</button>
+      </div>
+      <div class="bq-lista"></div>
+    </div>`;
+  document.body.appendChild(buscador);
+  const input = buscador.querySelector('.bq-input');
+  input.addEventListener('input', pintarBuscador);
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Escape') { cerrarBuscador(); return; }
+    if (e.key !== 'Enter') return;
+    e.preventDefault();
+    const q = input.value.trim();
+    if (!q) return;
+    // Uno solo: directo a él. Varios: todos en el catálogo.
+    const items = buscador.querySelectorAll('.bq-item');
+    if (items.length === 1) items[0].click(); else if (items.length) verTodosEnCatalogo(q);
+  });
+  buscador.addEventListener('click', e => {
+    const el = e.target instanceof Element ? e.target : null;
+    if (!el) return;
+    if (el === buscador || el.closest('.bq-cerrar')) { cerrarBuscador(); return; }
+    if (el.closest('[data-ver-todos]')) { e.preventDefault(); verTodosEnCatalogo(input.value.trim()); return; }
+    // Al ir a un perfume se esconde ya (si vuelves con "atrás", no sigue abierto).
+    if (el.closest('.bq-item')) { buscador.hidden = true; document.documentElement.classList.remove('bq-abierto'); }
+  });
+  return buscador;
+}
+
+function cerrarBuscador({ desdeHistorial = false } = {}) {
+  if (!buscador || buscador.hidden) return;
+  buscador.hidden = true;
+  document.documentElement.classList.remove('bq-abierto');
+  const enHistorial = buscadorEnHistorial;
+  buscadorEnHistorial = false;
+  if (enHistorial && !desdeHistorial) history.back();
+}
+
+/** La lupa del encabezado: el buscador con la caja lista para escribir. */
+window.buscarRapido = () => {
+  const b = crearBuscador();
+  b.hidden = false;
+  document.documentElement.classList.add('bq-abierto');
+  // El foco va dentro del toque: así el celular sí abre el teclado.
+  b.querySelector('.bq-input').focus();
+  pintarBuscador();
+  // "Atrás" en el celular cierra el buscador en vez de salirse de la página.
+  try { history.pushState({ buscador: true }, ''); buscadorEnHistorial = true; } catch (err) { /* sin historial */ }
 };
+window.addEventListener('popstate', () => { if (buscador && !buscador.hidden) cerrarBuscador({ desdeHistorial: true }); });
 
 window.verPaquetesTemporada = () => {
   const tab = document.getElementById('ftab-temporada');
@@ -1334,7 +1443,7 @@ window.suscribirNewsletter = async (form) => {
 };
 
 // ── Render grid ───────────────────────────────────────────────
-import { matchSearch, puntajeBusqueda } from './search-engine.js?v=2';
+import { matchSearch, puntajeBusqueda, buscarProductos, populares } from './search-engine.js?v=3';
 
 window.renderGrid = () => {
   if (!catalogoCargado) return;
@@ -1598,6 +1707,7 @@ window.openModal = (id, pushHash = false) => {
   pintarEtiquetas(p);
   pintarFicha(ficha);
   pintarInspirado(p);
+  pintarCompleto(p);
   prepararDescripcion(descEl);
 
   window.customPackageSelections = [];
@@ -1890,6 +2000,49 @@ function pintarInspirado(p) {
     ? `<a class="insp-card" href="${escFicha(linkProducto(ins.producto))}">${texto}<span class="insp-ir">Lo tenemos <i class="bi bi-chevron-right"></i></span></a>`
     : `<div class="insp-card">${texto}</div>`;
   el.hidden = false;
+}
+
+/**
+ * Botella completa del mismo perfume (completo-decant.js). Si la tienes ligada
+ * a este decant (perfumes_completos.decantId), visible y no agotada: "También
+ * lo tenemos completo" con su precio. Si no: "¿Lo buscas en botella
+ * completa?", que te escribe por WhatsApp. Una consulta por perfume, y se
+ * recuerda mientras la página siga abierta.
+ */
+const completosPorDecant = new Map();
+function pintarCompleto(p) {
+  const el = document.getElementById('modal-completo');
+  if (!el) return;
+  if (!p || p.tipo === 'paquete' || p.tipo === 'accesorio') { el.hidden = true; el.innerHTML = ''; return; }
+  const preguntar = () => {
+    const wa = `https://wa.me/526648162623?text=${encodeURIComponent(mensajeBuscaCompleto(p, perfumeFullURL(p)))}`;
+    el.innerHTML = `<a class="completo-pregunta" href="${escFicha(wa)}" target="_blank" rel="noopener">
+      <i class="bi bi-question-circle" aria-hidden="true"></i>
+      <span>¿Lo buscas en <b>botella completa</b>? <u>Pregunta disponibilidad</u></span>
+      <i class="bi bi-whatsapp" aria-hidden="true"></i></a>`;
+  };
+  const loTenemos = c => {
+    const r = resumenCompleto(c);
+    el.innerHTML = `<a class="insp-card completo-card" href="perfumes-completos.html?p=${encodeURIComponent(c.id)}">
+      <span class="insp-foto completo-icono"><i class="bi bi-box2-heart" aria-hidden="true"></i></span>
+      <span class="insp-txt"><small>También lo tenemos completo</small><b>${escFicha(r.titulo)}</b><em>${r.precio ? `<strong>${escFicha(r.precio)}</strong> · ` : ''}${escFicha(r.entrega)}</em></span>
+      <span class="insp-ir">Ver <i class="bi bi-chevron-right"></i></span></a>`;
+  };
+  el.hidden = false;
+  const id = p.id;
+  if (completosPorDecant.has(id)) {
+    const c = completosPorDecant.get(id);
+    if (c) loTenemos(c); else preguntar();
+    return;
+  }
+  preguntar();
+  getDocs(query(collection(db, 'perfumes_completos'), where('decantId', '==', id)))
+    .then(snap => {
+      const c = snap.docs.map(d => ({ id: d.id, ...d.data() })).find(completoVisible) || null;
+      completosPorDecant.set(id, c);
+      if (c && modalData?.id === id) loTenemos(c);
+    })
+    .catch(() => completosPorDecant.set(id, null));
 }
 
 window.toggleCustomPkgItem = (chk, maxSel) => {
