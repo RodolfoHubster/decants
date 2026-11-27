@@ -603,6 +603,21 @@
     .acc-content p:last-child {
       margin-bottom: 0;
     }
+    /* Entrega y pago (entregas.js) */
+    .ent-titulo { margin: 4px 0 8px !important; color: var(--text); font-weight: 600; font-size: 13px; }
+    .ent-titulo i { color: var(--gold); margin-right: 4px; }
+    .ent-zona { padding: 8px 10px; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 6px; background: rgba(255,255,255,.02); }
+    .ent-zona-tit { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+    .ent-zona-tit b { color: var(--text); font-weight: 600; font-size: 13px; }
+    .ent-zona-tit span { font-size: 12px; font-weight: 600; color: var(--gold); white-space: nowrap; }
+    .ent-zona-tit span.gratis { color: #4ade80; }
+    .ent-colonias { font-size: 12.5px; line-height: 1.5; margin-top: 2px; }
+    .ent-nota { font-size: 12px; margin: 6px 0 14px !important; }
+    .ent-pagos { display: flex; flex-wrap: wrap; gap: 6px; }
+    .ent-pago { display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: rgba(255,255,255,.03); color: var(--text); font-size: 12.5px; }
+    .ent-pago i { color: var(--gold); }
+    .ent-pago small { color: var(--muted); font-size: 11px; }
+    .modal-badge i { color: var(--gold); }
   </style>
 </head>
 <body>
@@ -831,23 +846,10 @@
             </div>
           </div>
 
-          <!-- Acordeón 2: Autenticidad Garantizada -->
-          <div class="acc-item" id="acc-autenticidad-item" style="display:none">
-            <button class="acc-header" onclick="toggleAcc('acc-autenticidad-item')">
-              <span><i class="bi bi-patch-check"></i> Garantía de Autenticidad</span>
-              <div class="acc-chevron"><i class="bi bi-chevron-down"></i></div>
-            </button>
-            <div class="acc-body">
-              <div class="acc-inner">
-                <div class="acc-content" id="m-autenticidad-content"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Acordeón 3: Logística y Pago -->
+          <!-- Acordeón 2: Entrega y pago (entregas.js: zonas y formas de pago del panel) -->
           <div class="acc-item" id="acc-logistica-item" style="display:none">
             <button class="acc-header" onclick="toggleAcc('acc-logistica-item')">
-              <span><i class="bi bi-truck"></i> Logística y Métodos de Pago</span>
+              <span><i class="bi bi-truck"></i> Entrega y formas de pago</span>
               <div class="acc-chevron"><i class="bi bi-chevron-down"></i></div>
             </button>
             <div class="acc-body">
@@ -897,11 +899,12 @@
 </footer>
 
 <script type="module">
-import { db, doc, setDoc, increment } from './assets/js/firebase-config.js';
 import {
-  collection, getDocs, query, orderBy, where
-} from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+  db, doc, setDoc, getDoc, increment, collection, getDocs, query, orderBy
+} from './assets/js/firebase-config.js';
 import { CLAVE_DUENO, CLAVE_ULTIMO_DIA, diaLocal, debeContar } from './assets/js/visitas.js';
+import { tallasDe } from './assets/js/completo-decant.js';
+import { configEntrega, entregaDe, textoCosto } from './assets/js/entregas.js';
 
 // Visitas: la misma cuenta que la tienda (una por persona al día, sin el dueño).
 try {
@@ -914,21 +917,27 @@ try {
 } catch (e) { /* sin storage: no se cuenta */ }
 
 const WA = '526648162623';
-const TALLAS = { px30:'30ml', px50:'50ml', px75:'75ml', px100:'100ml', px150:'150ml', px200:'200ml' };
+const pesos = n => '$' + Number(n).toLocaleString('es-MX');
 
 let allItems = [];
 let current  = null;
+let cfgEntrega = configEntrega(undefined);
 
 // ── Cargar ────────────────────────────────────────────────
 async function load() {
   try {
-    const snap = await getDocs(
-      query(collection(db, 'perfumes_completos'), orderBy('nombre'))
-    );
+    const [snap, tienda] = await Promise.all([
+      getDocs(query(collection(db, 'perfumes_completos'), orderBy('nombre'))),
+      getDoc(doc(db, 'config', 'tienda')).catch(() => null),
+    ]);
+    if (tienda?.exists?.()) cfgEntrega = configEntrega(tienda.data().entregaCompletos);
     allItems = snap.docs
       .map(d => ({ id: d.id, ...d.data() }))
       .filter(p => p.activo !== false && p.disponibilidad !== 'agotado');
     renderGrid();
+    // ?p=<id>: viene de la página del decant ("También lo tenemos completo").
+    const pedido = new URLSearchParams(location.search).get('p');
+    if (pedido && allItems.some(p => p.id === pedido)) openModal(pedido);
   } catch(e) {
     console.error(e);
     document.getElementById('grid').innerHTML = `
@@ -987,9 +996,8 @@ function cardHTML(p) {
   const dispClass = p.disponibilidad === 'en-stock' ? 'en-stock' : 'bajo-pedido';
   const dispLabel = p.disponibilidad === 'en-stock' ? '✅ En Stock' : '🕐 Bajo Pedido';
 
-  const precios = Object.entries(TALLAS)
-    .filter(([k]) => p.precios?.[k] > 0)
-    .map(([k,lbl]) => `${lbl}: <strong>$${Number(p.precios[k]).toLocaleString()}</strong>`)
+  const precios = tallasDe(p.precios)
+    .map(t => `${t.ml}ml: <strong>${pesos(t.precio)}</strong>`)
     .join(' · ');
 
   const imgContent = p.imagen
@@ -1050,7 +1058,8 @@ window.openModal = function(id) {
   if (p.concentracion) badges.push(p.concentracion);
   if (p.genero)        badges.push(p.genero);
   document.getElementById('m-badges').innerHTML =
-    badges.map(b => `<span class="modal-badge">${escHTML(b)}</span>`).join('');
+    badges.map(b => `<span class="modal-badge">${escHTML(b)}</span>`).join('')
+    + '<span class="modal-badge"><i class="bi bi-patch-check-fill"></i> 100% original</span>';
 
   // descripción
   const descEl = document.getElementById('m-desc');
@@ -1099,65 +1108,35 @@ window.openModal = function(id) {
     perfilItem.style.display = 'none';
   }
 
-  // Collapsible 2: Garantía de Autenticidad
-  const autItem = document.getElementById('acc-autenticidad-item');
-  const autContent = document.getElementById('m-autenticidad-content');
-  let autHTML = '';
-  
-  if (p.original !== false) {
-    autHTML += `<p><strong>🛡️ 100% Original:</strong> Adquirido a través de distribuidores autorizados. Garantía total de autenticidad.</p>`;
-  }
-  if (p.sellada !== false) {
-    autHTML += `<p><strong>📦 Caja Sellada:</strong> Se entrega en su empaque original de fábrica con celofán intacto.</p>`;
-  }
-  if (p.batch) {
-    autHTML += `<p><strong>🔍 Batch Code:</strong> <code>${escHTML(p.batch)}</code>. Puedes validar este código al momento de la entrega o a través de checkfresh/checkcosmetic.</p>`;
-  } else {
-    autHTML += `<p><strong>🔍 Verificación de Lote:</strong> Ofrecemos la revisión del Batch Code al momento de la entrega para tu total tranquilidad.</p>`;
-  }
-  
-  if (autHTML) {
-    autContent.innerHTML = autHTML;
-    autItem.style.display = '';
-  } else {
-    autItem.style.display = 'none';
-  }
-
-  // Collapsible 3: Logística y Pago
+  // Collapsible 2: Entrega y pago (las zonas y pagos del panel, menos lo que
+  // esta botella tenga desmarcado)
   const logItem = document.getElementById('acc-logistica-item');
   const logContent = document.getElementById('m-logistica-content');
-  let logHTML = '';
-  
-  if (p.logistica) {
-    logHTML += `<p><strong>📍 Entregas / Envíos:</strong> ${escHTML(p.logistica)}</p>`;
-  } else {
-    logHTML += `<p><strong>📍 Entregas:</strong> Puntos céntricos de Tijuana o envío nacional a convenir.</p>`;
-  }
-  if (p.pago) {
-    logHTML += `<p><strong>💳 Métodos de Pago:</strong> ${escHTML(p.pago)}</p>`;
-  } else {
-    logHTML += `<p><strong>💳 Métodos de Pago:</strong> Efectivo y transferencias electrónicas.</p>`;
-  }
-  
-  if (logHTML) {
-    logContent.innerHTML = logHTML;
-    logItem.style.display = '';
-  } else {
-    logItem.style.display = 'none';
-  }
+  const ent = entregaDe(p, cfgEntrega);
+  const zonasHTML = ent.zonas.length
+    ? ent.zonas.map(z => `<div class="ent-zona">
+        <div class="ent-zona-tit"><b>${escHTML(z.nombre)}</b><span class="${z.costo === 0 ? 'gratis' : ''}">${escHTML(textoCosto(z.costo))}</span></div>
+        ${z.colonias.length ? `<div class="ent-colonias">${z.colonias.map(escHTML).join(', ')}</div>` : ''}
+      </div>`).join('') + '<p class="ent-nota">¿Tu colonia no aparece? Pregúntanos por WhatsApp.</p>'
+    : '<p class="ent-nota">Entrega a convenir: pregúntanos por WhatsApp.</p>';
+  const pagosHTML = ent.pagos.length
+    ? `<div class="ent-pagos">${ent.pagos.map(x => `<span class="ent-pago"><i class="bi ${x.icono}"></i> ${escHTML(x.nombre)}${x.nota ? ` <small>${escHTML(x.nota)}</small>` : ''}</span>`).join('')}</div>`
+    : '<p class="ent-nota">Pregúntanos por WhatsApp.</p>';
+  logContent.innerHTML = `<p class="ent-titulo"><i class="bi bi-geo-alt-fill"></i> Entrega en Tijuana</p>${zonasHTML}
+    <p class="ent-titulo"><i class="bi bi-wallet2"></i> Formas de pago</p>${pagosHTML}`;
+  logItem.style.display = '';
 
   // Reset accordion active classes
   document.querySelectorAll('.detail-acc .acc-item').forEach(el => el.classList.remove('open'));
 
   // precios
   const preciosWrap = document.getElementById('m-precios-wrap');
-  const preciosList = Object.entries(TALLAS)
-    .filter(([k]) => p.precios?.[k] > 0);
+  const preciosList = tallasDe(p.precios);
   if (preciosList.length) {
-    document.getElementById('m-precios').innerHTML = preciosList.map(([k,lbl]) =>
+    document.getElementById('m-precios').innerHTML = preciosList.map(t =>
       `<div class="precio-pill">
-        <div class="size">${lbl}</div>
-        <div class="amt">$${Number(p.precios[k]).toLocaleString()}</div>
+        <div class="size">${t.ml}ml</div>
+        <div class="amt">${pesos(t.precio)}</div>
       </div>`
     ).join('');
     preciosWrap.style.display = '';
@@ -1212,6 +1191,8 @@ window.closeModal = function(e) {
   document.getElementById('modal').classList.remove('open');
   document.body.style.overflow = '';
   current = null;
+  // Si llegó con ?p= (desde la página del decant), al cerrar queda el catálogo limpio.
+  if (new URLSearchParams(location.search).has('p')) history.replaceState(null, '', location.pathname);
 };
 
 window.abrirWAModal = function() {
@@ -1222,9 +1203,8 @@ window.abrirWAModal = function() {
 window.abrirWA = function(id) {
   const p = allItems.find(x => x.id === id);
   if (!p) return;
-  const precios = Object.entries(TALLAS)
-    .filter(([k]) => p.precios?.[k] > 0)
-    .map(([k,lbl]) => `${lbl}: $${Number(p.precios[k]).toLocaleString()}`)
+  const precios = tallasDe(p.precios)
+    .map(t => `${t.ml}ml: ${pesos(t.precio)}`)
     .join(', ');
   const accion = p.disponibilidad === 'bajo-pedido' ? 'hacer un pedido de' : 'comprar';
   const msg = `Hola! Me interesa ${accion} *${p.nombre}* de ${p.marca}${precios ? ` (${precios})` : ''}. ¿Está disponible? 🌸`;

@@ -51,6 +51,7 @@
     @media (max-width: 520px) { .ia-precio-fila { grid-template-columns:48px 1fr auto; } .ia-precio-fila span:not(.ia-sug) { grid-column:2 / 4; grid-row:2; font-size:12px; } }
     .foto-vacio { grid-column:1/-1; font-size:12.5px; color:var(--text-muted); padding:8px 2px; }
     @media (max-width: 640px) {
+      .ocultar-cel { display:none; }
       #modal .form-row { grid-template-columns:1fr !important; display:grid; }
       .precios-completos-grid { grid-template-columns:repeat(3,1fr) !important; }
       /* lista como tarjetas: foto, nombre, estado y precio a la vista */
@@ -68,6 +69,73 @@
       .pc-tabla td:nth-child(2) { font-weight:600; }
       .pc-tabla td:nth-child(8) > div { flex-direction:column; }
     }
+    .ia-precios[hidden] { display:none; }
+    .pc-seccion { color:var(--accent); margin:20px 0 12px; border-bottom:1px solid var(--border); padding-bottom:6px; font-weight:600; font-size:12px; letter-spacing:1px; }
+    .pc-seccion small { color:var(--text-muted); font-weight:400; letter-spacing:0; margin-left:6px; }
+    /* Desde mis decants */
+    .pc-decant { margin:0 0 16px; padding:12px; border:1px solid var(--accent-border); border-radius:12px; background:var(--accent-soft); }
+    .pc-decant[hidden] { display:none; }
+    .pc-decant-tit { display:block; font-size:13px; font-weight:600; color:var(--text-primary); margin-bottom:8px; }
+    .pc-decant-tit i { color:var(--accent); }
+    .pc-decant-buscar { position:relative; }
+    .pc-decant-buscar i { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-size:13px; }
+    .pc-decant-buscar input { padding-left:34px; }
+    .dec-lista { display:flex; flex-direction:column; gap:4px; margin-top:8px; }
+    .dec-lista[hidden] { display:none; }
+    .dec-op { display:flex; align-items:center; gap:10px; padding:6px 8px; border:1px solid var(--border); border-radius:10px; background:var(--bg-card2); color:var(--text-primary); font:inherit; text-align:left; cursor:pointer; transition:border-color .15s, background .15s; }
+    .dec-op:hover, .dec-op:focus-visible { border-color:var(--accent); background:var(--accent-soft); outline:none; }
+    .dec-op img { width:40px; height:40px; border-radius:8px; object-fit:cover; background:#222; flex-shrink:0; }
+    .dec-op span { display:flex; flex-direction:column; min-width:0; line-height:1.25; }
+    .dec-op b { font-size:13.5px; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .dec-op small { font-size:11.5px; color:var(--text-muted); }
+    .dec-op em { margin-left:auto; font-style:normal; font-size:12px; color:var(--accent); white-space:nowrap; }
+    .dec-vacio { font-size:12.5px; color:var(--text-muted); padding:6px 2px; }
+    .pc-ligado { display:flex; align-items:center; gap:10px; margin:0 0 16px; padding:8px 10px; border:1px solid var(--accent-border); border-radius:12px; background:var(--accent-soft); }
+    .pc-ligado[hidden] { display:none; }
+    .pc-ligado img { width:40px; height:40px; border-radius:8px; object-fit:cover; background:#222; }
+    .pc-ligado div { display:flex; flex-direction:column; min-width:0; flex:1; line-height:1.25; }
+    .pc-ligado small { font-size:11px; color:var(--accent); font-weight:600; }
+    .pc-ligado b { font-size:13.5px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    /* Tamaño y precio: tocas el tamaño y aparece su precio */
+    .pc-tallas { display:flex; flex-wrap:wrap; gap:6px; }
+    .pc-talla { padding:6px 12px; border-radius:99px; border:1px solid var(--border); background:var(--bg-card2); color:var(--text-muted); font:inherit; font-size:13px; cursor:pointer; transition:border-color .15s, background .15s, color .15s; }
+    .pc-talla:hover { border-color:var(--accent-border); color:var(--text-primary); }
+    .pc-talla.on { border-color:var(--accent); background:var(--accent-soft); color:var(--accent); font-weight:600; }
+    .pc-talla.otro { border-style:dashed; }
+    .pc-precios { display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+    .pc-precio-fila { display:flex; align-items:center; gap:10px; }
+    .pc-precio-fila b { width:64px; font-size:13.5px; }
+    .pc-precio-input { position:relative; flex:1; max-width:220px; }
+    .pc-precio-input span { position:absolute; left:12px; top:50%; transform:translateY(-50%); color:var(--text-muted); }
+    .pc-precio-input input { padding-left:24px; }
+    .pc-precios-vacio { font-size:12.5px; color:var(--text-muted); }
+    /* Entrega y pago */
+    .pc-entrega label { display:flex; align-items:center; gap:8px; }
+    .pc-link { margin-left:auto; background:none; border:none; color:var(--accent); font:inherit; font-size:12px; cursor:pointer; padding:0; }
+    .pc-link:hover { text-decoration:underline; }
+    .pc-chips { display:flex; flex-wrap:wrap; gap:6px; }
+    .pc-chip { display:flex; align-items:center; gap:6px; padding:7px 12px; border-radius:10px; border:1px solid var(--border); background:var(--bg-card2); color:var(--text-muted); font:inherit; font-size:13px; cursor:pointer; text-align:left; transition:border-color .15s, background .15s, color .15s; }
+    .pc-chip i { font-size:14px; }
+    .pc-chip small { font-size:11px; opacity:.85; }
+    .pc-chip.on { border-color:var(--accent); background:var(--accent-soft); color:var(--text-primary); }
+    .pc-chip.on > i:first-child { color:var(--accent); }
+    .pc-chip:not(.on) { opacity:.55; }
+    .pc-chip:not(.on) > span { text-decoration:line-through; }
+    /* Editor de zonas */
+    .ent-zona { border:1px solid var(--border); border-radius:10px; padding:10px; margin-bottom:10px; background:var(--bg-card2); }
+    .ent-zona-fila { display:grid; grid-template-columns:1fr 130px auto; gap:8px; align-items:center; margin-bottom:8px; }
+    .ent-costo { position:relative; }
+    .ent-costo span { position:absolute; left:10px; top:50%; transform:translateY(-50%); color:var(--text-muted); font-size:13px; }
+    .ent-costo input { padding-left:22px; }
+    .ent-zona textarea { min-height:52px; resize:vertical; }
+    .ent-zona small { display:block; font-size:11.5px; color:var(--text-muted); margin-top:4px; }
+    .ent-pago { display:grid; grid-template-columns:150px 1fr; gap:8px; align-items:center; margin-bottom:8px; font-size:13.5px; }
+    .ent-pago i { color:var(--accent); margin-right:6px; }
+    @media (max-width: 520px) {
+      .ent-zona-fila { grid-template-columns:1fr auto; }
+      .ent-zona-fila > input:first-child { grid-column:1 / -1; }
+      .ent-pago { grid-template-columns:1fr; gap:4px; }
+    }
   </style>
 </head>
 <body>
@@ -79,7 +147,10 @@
         <button class="btn-icon" id="menu-btn" onclick="toggleSidebar()" style="display:none"><i class="bi bi-list" style="font-size:20px"></i></button>
         <span class="topbar-title">Botellas Completas</span>
       </div>
-      <button class="btn btn-primary" onclick="openModal()"><i class="bi bi-plus-lg"></i> Nuevo Perfume</button>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-outline" onclick="abrirEntrega()" title="Zonas de entrega y formas de pago"><i class="bi bi-truck"></i> <span class="ocultar-cel">Entrega y pago</span></button>
+        <button class="btn btn-primary" onclick="openModal()"><i class="bi bi-plus-lg"></i> Nuevo Perfume</button>
+      </div>
     </div>
     <div class="page-body">
       <div class="filter-bar">
@@ -133,14 +204,36 @@
     </div>
     <div class="modal-body" style="max-height:75vh;overflow-y:auto">
       <input type="hidden" id="p-id">
-      <p class="pc-intro"><i class="bi bi-lightning-charge-fill"></i> Solo nombre y marca son obligatorios. Lo demás lo puedes llenar después o con la IA.</p>
+      <input type="hidden" id="p-decant">
+
+      <!-- Desde mis decants: elige el decant y la ficha se llena sola (completo-decant.js) -->
+      <div class="pc-decant" id="pc-decant">
+        <label class="pc-decant-tit" for="dec-buscar"><i class="bi bi-lightning-charge-fill"></i> ¿Ya lo tienes en decant? Elígelo y se llena todo</label>
+        <div class="pc-decant-buscar">
+          <i class="bi bi-search"></i>
+          <input class="form-control" id="dec-buscar" placeholder="Busca: hawas, odyssey, 9pm…" autocomplete="off" oninput="pintarDecants()" onfocus="pintarDecants()">
+        </div>
+        <div class="dec-lista" id="dec-lista" hidden></div>
+      </div>
+      <div class="pc-ligado" id="pc-ligado" hidden>
+        <img id="pc-ligado-img" alt="">
+        <div><small>Ligado a tu decant</small><b id="pc-ligado-nombre"></b></div>
+        <button type="button" class="btn btn-outline btn-sm" onclick="desligarDecant()">Cambiar</button>
+      </div>
+
+      <div class="form-group">
+        <label>Tamaño y precio</label>
+        <div class="pc-tallas" id="pc-tallas"></div>
+        <div class="pc-precios" id="pc-precios"></div>
+        <div class="ia-precios" id="ia-precios" hidden></div>
+      </div>
 
       <div class="form-row">
         <div class="form-group">
           <label class="form-label" style="color: #bbb;">Nombre Perfume</label>
           <div class="input-group" style="display:flex;">
             <input type="text" class="form-control" id="p-nombre" required style="background: rgba(255,255,255,0.05); color: #fff; border: 1px solid rgba(255,255,255,0.1);" placeholder="Sauvage, Bleu de Chanel...">
-            <button class="btn btn-outline-warning" type="button" id="btn-ia-name" title="Autocompletar perfil con IA" style="border-color: rgba(255,255,255,0.1); margin-left: 5px;">
+            <button class="btn btn-outline-warning" type="button" id="btn-ia-name" title="Si no lo tienes en decant: autocompletar con IA" style="border-color: rgba(255,255,255,0.1); margin-left: 5px;">
               <i class="bi bi-magic"></i> IA
             </button>
           </div>
@@ -162,18 +255,6 @@
         </div>
       </div>
       <div class="form-group">
-        <label>Precio (MXN) — llena solo el tamaño que tienes</label>
-        <div class="precios-completos-grid">
-          <div class="precio-completo-item"><label>30 ml</label><input class="form-control" type="number" id="px30" min="0" placeholder="0"></div>
-          <div class="precio-completo-item"><label>50 ml</label><input class="form-control" type="number" id="px50" min="0" placeholder="0"></div>
-          <div class="precio-completo-item"><label>75 ml</label><input class="form-control" type="number" id="px75" min="0" placeholder="0"></div>
-          <div class="precio-completo-item"><label>100 ml</label><input class="form-control" type="number" id="px100" min="0" placeholder="0"></div>
-          <div class="precio-completo-item"><label>150 ml</label><input class="form-control" type="number" id="px150" min="0" placeholder="0"></div>
-          <div class="precio-completo-item"><label>200 ml</label><input class="form-control" type="number" id="px200" min="0" placeholder="0"></div>
-        </div>
-        <div class="ia-precios" id="ia-precios" hidden></div>
-      </div>
-      <div class="form-group">
         <label>Imagen</label>
         <div style="display:flex;gap:8px;margin-bottom:8px">
           <button type="button" class="btn btn-outline btn-sm" id="btn-url" onclick="setMode('url')"><i class="bi bi-link-45deg"></i> URL</button>
@@ -192,6 +273,15 @@
         </div>
         <div id="preview-wrap" class="img-preview-wrap" style="display:none;margin-top:10px"><img id="preview-img" src="" alt=""></div>
       </div>
+
+      <!-- Entrega y pago: todo marcado; lo que desmarques no sale en esta botella (entregas.js) -->
+      <div class="form-group pc-entrega">
+        <label>Entrega <button type="button" class="pc-link" onclick="abrirEntrega()"><i class="bi bi-pencil"></i> Editar zonas y pagos</button></label>
+        <div class="pc-chips" id="pc-zonas"></div>
+        <label style="margin-top:10px">Formas de pago</label>
+        <div class="pc-chips" id="pc-pagos"></div>
+      </div>
+
       <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
         <label style="display:flex;align-items:center;gap:8px;cursor:pointer">
           <input type="checkbox" id="p-activo" checked style="width:16px;height:16px;accent-color:var(--accent)">
@@ -199,91 +289,59 @@
         </label>
       </div>
 
-      <details class="pc-mas">
-        <summary>Más detalles <small>opcional · la IA los llena</small> <i class="bi bi-chevron-down"></i></summary>
+      <details class="pc-mas" id="pc-mas">
+        <summary>Más detalles <small>se llenan con el decant o la IA</small> <i class="bi bi-chevron-down"></i></summary>
         <div class="pc-mas-body">
           <div class="form-row">
-        <div class="form-group">
-          <label>Concentración</label>
-          <select class="form-control" id="p-concentracion">
-            <option value="">Selecciona</option>
-            <option>EDP</option><option>EDT</option><option>EDC</option><option>Parfum</option><option>Elixir</option><option>Oil</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Género</label>
-          <select class="form-control" id="p-genero">
-            <option value="">Selecciona</option>
-            <option>Caballero</option><option>Dama</option><option>Unisex</option>
-          </select>
-        </div>
-      </div>
+            <div class="form-group">
+              <label>Concentración</label>
+              <select class="form-control" id="p-concentracion">
+                <option value="">Selecciona</option>
+                <option>EDP</option><option>EDT</option><option>EDC</option><option>Parfum</option><option>Elixir</option><option>Oil</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Género</label>
+              <select class="form-control" id="p-genero">
+                <option value="">Selecciona</option>
+                <option>Caballero</option><option>Dama</option><option>Unisex</option>
+              </select>
+            </div>
+          </div>
 
-      
-          <h6 style="color:var(--accent);margin:20px 0 12px 0;border-bottom:1px solid var(--border);padding-bottom:6px;font-weight:600;font-size:12px;letter-spacing:1px">II. GARANTÍA DE AUTENTICIDAD</h6>
-      
-      <div class="form-row" style="margin-bottom:12px">
-        <div class="form-group" style="display:flex;flex-direction:column;gap:8px;justify-content:center">
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0">
-            <input type="checkbox" id="p-original" checked style="width:16px;height:16px;accent-color:var(--accent)">
-            Garantía 100% Original
-          </label>
-          <label style="display:flex;align-items:center;gap:8px;cursor:pointer;margin:0">
-            <input type="checkbox" id="p-sellada" checked style="width:16px;height:16px;accent-color:var(--accent)">
-            Caja Sellada
-          </label>
-        </div>
-        <div class="form-group">
-          <label>Batch Code (Revisión disponible)</label>
-          <input class="form-control" id="p-batch" placeholder="ej. 38U202, 1A02...">
-        </div>
-      </div>
-
-      <h6 style="color:var(--accent);margin:20px 0 12px 0;border-bottom:1px solid var(--border);padding-bottom:6px;font-weight:600;font-size:12px;letter-spacing:1px">III. PERFIL OLFATIVO Y RENDIMIENTO</h6>
-
-      <div class="form-row">
-        <div class="form-group"><label>Notas de Salida</label><input class="form-control" id="p-salida" placeholder="ej. Limón, Bergamota, Manzana..."></div>
-        <div class="form-group"><label>Notas de Corazón</label><input class="form-control" id="p-corazon" placeholder="ej. Pimienta, Lavanda, Geranio..."></div>
-      </div>
-      <div class="form-row">
-        <div class="form-group"><label>Notas de Fondo</label><input class="form-control" id="p-fondo" placeholder="ej. Ambroxan, Cedro, Vainilla..."></div>
-        <div class="form-group"><label>Ocasión de uso recomendada</label><input class="form-control" id="p-ocasion" placeholder="ej. Diario, Oficina, Noche, Invierno..."></div>
-      </div>
-      <div class="form-row">
-        <div class="form-group">
-          <label>Longevidad (Duración)</label>
-          <select class="form-control" id="p-longevidad">
-            <option value="">Selecciona</option>
-            <option value="baja">Baja (2-4 hrs)</option>
-            <option value="moderada">Moderada (4-6 hrs)</option>
-            <option value="duradera">Duradera (6-8 hrs)</option>
-            <option value="muy-duradera">Muy Duradera (8-12 hrs)</option>
-            <option value="eterna">Eterna (+12 hrs)</option>
-          </select>
-        </div>
-        <div class="form-group">
-          <label>Proyección (Estela)</label>
-          <select class="form-control" id="p-proyeccion">
-            <option value="">Selecciona</option>
-            <option value="intima">Íntima (A ras de piel)</option>
-            <option value="moderada">Moderada (Un brazo de distancia)</option>
-            <option value="pesada">Pesada (Llena una habitación)</option>
-            <option value="enorme">Enorme (Se percibe a distancia)</option>
-          </select>
-        </div>
-      </div>
-      <div class="form-group"><label>Descripción General / Resumen</label><textarea class="form-control" id="p-desc" rows="2" placeholder="Información adicional, detalles olfativos generales..."></textarea></div>
-
-      
-          <h6 style="color:var(--accent);margin:20px 0 12px 0;border-bottom:1px solid var(--border);padding-bottom:6px;font-weight:600;font-size:12px;letter-spacing:1px">LOGÍSTICA</h6>
+          <h6 class="pc-seccion">PERFIL OLFATIVO Y RENDIMIENTO</h6>
           <div class="form-row">
-        <div class="form-group"><label>Zonas de Entrega / Envío</label><input class="form-control" id="p-logistica" placeholder="ej. Entrega en Tijuana / Envío gratis a todo México"></div>
-      </div>
-      <div class="form-row">
-        <div class="form-group"><label>Métodos de Pago Aceptados</label><input class="form-control" id="p-pago" placeholder="ej. Transferencia, Efectivo, OXXO"></div>
-      </div>
-      
-      
+            <div class="form-group"><label>Notas de Salida</label><input class="form-control" id="p-salida" placeholder="ej. Limón, Bergamota, Manzana..."></div>
+            <div class="form-group"><label>Notas de Corazón</label><input class="form-control" id="p-corazon" placeholder="ej. Pimienta, Lavanda, Geranio..."></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group"><label>Notas de Fondo</label><input class="form-control" id="p-fondo" placeholder="ej. Ambroxan, Cedro, Vainilla..."></div>
+            <div class="form-group"><label>Ocasión de uso recomendada</label><input class="form-control" id="p-ocasion" placeholder="ej. Día y noche · Todo el año"></div>
+          </div>
+          <div class="form-row">
+            <div class="form-group">
+              <label>Longevidad (Duración)</label>
+              <select class="form-control" id="p-longevidad">
+                <option value="">Selecciona</option>
+                <option value="baja">Baja (2-4 hrs)</option>
+                <option value="moderada">Moderada (4-6 hrs)</option>
+                <option value="duradera">Duradera (6-8 hrs)</option>
+                <option value="muy-duradera">Muy Duradera (8-12 hrs)</option>
+                <option value="eterna">Eterna (+12 hrs)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Proyección (Estela)</label>
+              <select class="form-control" id="p-proyeccion">
+                <option value="">Selecciona</option>
+                <option value="intima">Íntima (A ras de piel)</option>
+                <option value="moderada">Moderada (Un brazo de distancia)</option>
+                <option value="pesada">Pesada (Llena una habitación)</option>
+                <option value="enorme">Enorme (Se percibe a distancia)</option>
+              </select>
+            </div>
+          </div>
+          <div class="form-group"><label>Descripción General / Resumen</label><textarea class="form-control" id="p-desc" rows="2" placeholder="Información adicional, detalles olfativos generales..."></textarea></div>
         </div>
       </details>
     </div>
@@ -293,7 +351,29 @@
     </div>
   </div>
 </div>
+
+<!-- ENTREGA Y PAGO: se configura una vez para todas las botellas (config/tienda.entregaCompletos) -->
+<div class="modal-overlay" id="modal-entrega">
+  <div class="modal-box" style="max-width:580px">
+    <div class="modal-header">
+      <h4>Entrega y pago</h4>
+      <button class="btn-icon" onclick="cerrarEntrega()"><i class="bi bi-x-lg"></i></button>
+    </div>
+    <div class="modal-body" style="max-height:75vh;overflow-y:auto">
+      <p class="pc-intro"><i class="bi bi-info-circle-fill"></i> Se configura una vez y aplica a todas tus botellas completas. En cada botella puedes desmarcar lo que no aplique.</p>
+      <h6 class="pc-seccion">ZONAS DE ENTREGA</h6>
+      <div id="ent-zonas"></div>
+      <button type="button" class="btn btn-outline btn-sm" onclick="agregarZona()"><i class="bi bi-plus-lg"></i> Agregar zona</button>
+      <h6 class="pc-seccion">FORMAS DE PAGO <small>nota opcional que ve el cliente</small></h6>
+      <div id="ent-pagos"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="cerrarEntrega()">Cancelar</button>
+      <button class="btn btn-primary" id="btn-entrega" onclick="guardarEntrega()"><i class="bi bi-check2"></i> Guardar</button>
+    </div>
+  </div>
+</div>
 <script src="https://widget.cloudinary.com/v2.0/global/all.js" type="text/javascript"></script>
-<script type="module" src="../assets/js/perfumes-completos.js?v=3.3"></script>
+<script type="module" src="../assets/js/perfumes-completos.js?v=4.0"></script>
 </body>
 </html>
