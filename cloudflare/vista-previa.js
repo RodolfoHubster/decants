@@ -6,11 +6,19 @@
  * el mismo archivo para todos los perfumes y los que arman la vista previa
  * (WhatsApp, Facebook) no corren JavaScript, así que siempre veían el logo.
  *
- * Este Worker vive en ver.fitoscents.com:
- *   - A WhatsApp & cía. les contesta una página con los datos del perfume
- *     (leídos de Firestore, que es de lectura pública).
- *   - A las personas las manda directo a la tienda:
- *       ver.fitoscents.com/afnan-9pm-elixir → fitoscents.com/producto.html?p=afnan-9pm-elixir
+ * Este Worker contesta en dos lugares:
+ *
+ *   1. ver.fitoscents.com/afnan-9pm-elixir (dominio propio del Worker)
+ *      - A WhatsApp & cía.: una página con los datos del perfume (leídos de
+ *        Firestore, que es de lectura pública).
+ *      - A las personas: directo a fitoscents.com/producto.html?p=afnan-9pm-elixir
+ *
+ *   2. fitoscents.com/producto.html?p=… (ruta del Worker; requiere que
+ *      fitoscents.com pase por Cloudflare, nube naranja)
+ *      - A WhatsApp, Facebook & cía.: la misma página con los datos.
+ *      - A las personas y a Google: la página de siempre, de GitHub Pages
+ *        (`fetch(request)` la pasa tal cual). Google ve la página real.
+ *    Así el link que copias de la barra del navegador también sale con foto.
  *
  * Es un solo archivo sin imports para pegarlo tal cual en el editor de
  * Cloudflare (Workers & Pages → tu worker → Edit code). Las funciones
@@ -26,6 +34,29 @@ const CACHE_SEG = 600;   // Firestore se consulta a lo mucho cada 10 min por cen
 
 // Los que arman vistas previas. A cualquier otro (una persona) se le redirige.
 const BOTS = /whatsapp|facebookexternalhit|facebot|meta-externalagent|twitterbot|telegrambot|slackbot|discordbot|linkedinbot|pinterest|skypeuripreview|applebot|googlebot|bingbot|snapchat|viber|line\/|redditbot|embedly|iframely|vkshare|tumblr|mastodon|bluesky|preview/i;
+// Buscadores: en la tienda deben ver la página real (la leen con JavaScript).
+const BUSCADORES = /googlebot|bingbot|applebot|duckduckbot|yandex|baiduspider/i;
+
+/** Los dominios de la tienda (donde el Worker va como ruta delante de GitHub Pages). */
+export const HOSTS_TIENDA = ['fitoscents.com', 'www.fitoscents.com'];
+
+/**
+ * Qué perfume pide la URL y desde dónde:
+ *   ver.fitoscents.com/afnan-9pm-elixir        → { enTienda: false, slug: 'afnan-9pm-elixir' }
+ *   fitoscents.com/producto.html?p=afnan-9pm…  → { enTienda: true,  slug: 'afnan-9pm-elixir' }
+ */
+export function leerPeticion(url) {
+  const enTienda = HOSTS_TIENDA.includes(url.hostname);
+  let texto = enTienda ? (url.searchParams.get('p') || '') : url.pathname;
+  try { texto = decodeURIComponent(texto); } catch { /* % suelto: se usa tal cual */ }
+  return { enTienda, slug: toSlug(texto.replace(/^\/+|\/+$/g, '').split('/').pop()) };
+}
+
+/** ¿Se le contesta la vista previa? En la tienda, a los buscadores no. */
+export function quiereVistaPrevia(userAgent, enTienda) {
+  const ua = userAgent || '';
+  return BOTS.test(ua) && !(enTienda && BUSCADORES.test(ua));
+}
 
 /** Igual que slug.js → toSlug (aquí no hay imports). */
 export function toSlug(str) {
@@ -170,14 +201,16 @@ async function traerTienda() {
 export default {
   async fetch(request) {
     const url = new URL(request.url);
-    let ruta = url.pathname;
-    try { ruta = decodeURIComponent(ruta); } catch { /* % suelto: se usa tal cual */ }
-    const slug = toSlug(ruta.replace(/^\/+|\/+$/g, '').split('/').pop());
-    if (!slug) return Response.redirect(TIENDA, 302);
+    const { enTienda, slug } = leerPeticion(url);
+    const bot = ['GET', 'HEAD'].includes(request.method) && quiereVistaPrevia(request.headers.get('user-agent'), enTienda);
     const destino = `${TIENDA}producto.html?p=${encodeURIComponent(slug)}`;
 
-    // Personas: directo a la tienda, sin esperar a Firestore.
-    if (!BOTS.test(request.headers.get('user-agent') || '')) return Response.redirect(destino, 302);
+    // En la tienda: personas, Google y links sin perfume ven la página de
+    // siempre (pasa directo a GitHub Pages, sin esperar a Firestore).
+    if (enTienda && (!bot || !slug)) return fetch(request);
+    // En ver.fitoscents.com: personas directo a la tienda.
+    if (!slug) return Response.redirect(TIENDA, 302);
+    if (!bot) return Response.redirect(destino, 302);
 
     const [perfumes, paquetes, tienda] = await Promise.all([
       traerColeccion('perfumes'),
@@ -185,9 +218,10 @@ export default {
       traerTienda(),
     ]);
     const p = buscar([...perfumes, ...paquetes], slug);
-    if (!p) return Response.redirect(destino, 302);
+    if (!p) return enTienda ? fetch(request) : Response.redirect(destino, 302);
 
-    const html = paginaVistaPrevia(p, { aqui: `${url.origin}/${slug}`, destino, disable2ml: !!tienda.disable2ml });
+    const aqui = enTienda ? destino : `${url.origin}/${slug}`;
+    const html = paginaVistaPrevia(p, { aqui, destino, disable2ml: !!tienda.disable2ml });
     return new Response(html, {
       headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': `public, max-age=${CACHE_SEG}` },
     });

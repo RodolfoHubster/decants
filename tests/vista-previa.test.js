@@ -1,5 +1,6 @@
 import worker, {
   toSlug, slugDe, valor, campos, buscar, tallasDe, fraseDe, fotoVistaPrevia, vistaDe, escapar, paginaVistaPrevia,
+  leerPeticion, quiereVistaPrevia,
 } from '../cloudflare/vista-previa.js';
 import * as slug from '../assets/js/slug.js';
 
@@ -126,6 +127,72 @@ describe('el worker', () => {
     const html = await r.text();
     expect(html).toContain('og:title" content="9PM Elixir · Afnan"');
     expect(html).toContain('Decant original desde $90 · 5 ml');   // el 2 ml está apagado
+  });
+});
+
+describe('el worker como ruta de fitoscents.com/producto.html', () => {
+  const NAVEGADOR = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Safari/604.1';
+  const FACEBOOK = 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)';
+  const GOOGLE = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)';
+  const doc = (id, f) => ({ name: `projects/p/databases/(default)/documents/x/${id}`, fields: f });
+  let pedidos;
+  let antes;
+  beforeEach(() => {
+    pedidos = [];
+    antes = globalThis.fetch;
+    // GitHub Pages (la página de siempre) y la API de Firestore, falsos.
+    globalThis.fetch = async (entrada) => {
+      const u = typeof entrada === 'string' ? entrada : entrada.url;
+      pedidos.push(u);
+      if (u.startsWith('https://fitoscents.com/')) return new Response('<html>pagina de siempre</html>', { status: 200 });
+      const cuerpo = u.includes('/perfumes?') ? { documents: [doc('s33', {
+        nombre: { stringValue: 'Santal 33' }, marca: { stringValue: 'Le Labo' }, activo: { booleanValue: true },
+        imagen: { stringValue: 'https://res.cloudinary.com/dxo761td7/image/upload/v1793584529/fitoscents/perfumes/s33.jpg' },
+        precios: { mapValue: { fields: { 5: { integerValue: '180' } } } },
+      })] } : u.includes('/config/tienda') ? { fields: {} } : { documents: [] };
+      return new Response(JSON.stringify(cuerpo), { status: 200 });
+    };
+  });
+  afterEach(() => { globalThis.fetch = antes; });
+  const pedir = (ruta, ua) => worker.fetch(new Request(`https://fitoscents.com${ruta}`, { headers: { 'user-agent': ua } }));
+
+  test('lee el perfume de ?p=', () => {
+    expect(leerPeticion(new URL('https://fitoscents.com/producto.html?p=le-labo-santal-33'))).toEqual({ enTienda: true, slug: 'le-labo-santal-33' });
+    expect(leerPeticion(new URL('https://ver.fitoscents.com/le-labo-santal-33'))).toEqual({ enTienda: false, slug: 'le-labo-santal-33' });
+    expect(leerPeticion(new URL('https://fitoscents.com/producto.html')).slug).toBe('');
+  });
+
+  test('a Facebook le contesta el perfume con su foto; og:url es el link de la tienda', async () => {
+    const r = await pedir('/producto.html?p=le-labo-santal-33', FACEBOOK);
+    const html = await r.text();
+    expect(html).toContain('og:title" content="Santal 33 · Le Labo"');
+    expect(html).toContain('og:image" content="https://res.cloudinary.com/dxo761td7/image/upload/w_1200,h_630,c_pad,b_auto,f_jpg,q_auto/v1793584529/fitoscents/perfumes/s33.jpg"');
+    expect(html).toContain('og:url" content="https://fitoscents.com/producto.html?p=le-labo-santal-33"');
+  });
+
+  test('a las personas y a Google, la página de siempre sin consultar Firestore', async () => {
+    for (const ua of [NAVEGADOR, GOOGLE]) {
+      pedidos = [];
+      const r = await pedir('/producto.html?p=le-labo-santal-33', ua);
+      expect(await r.text()).toBe('<html>pagina de siempre</html>');
+      expect(pedidos).toEqual(['https://fitoscents.com/producto.html?p=le-labo-santal-33']);
+    }
+  });
+
+  test('un perfume que no existe o sin ?p=: la página de siempre (nunca redirige)', async () => {
+    let r = await pedir('/producto.html?p=no-existe', FACEBOOK);
+    expect(r.status).toBe(200);
+    expect(await r.text()).toBe('<html>pagina de siempre</html>');
+    r = await pedir('/producto.html', FACEBOOK);
+    expect(await r.text()).toBe('<html>pagina de siempre</html>');
+  });
+
+  test('quiereVistaPrevia: buscadores solo fuera de la tienda', () => {
+    expect(quiereVistaPrevia(FACEBOOK, true)).toBe(true);
+    expect(quiereVistaPrevia('WhatsApp/2.24.1 A', true)).toBe(true);
+    expect(quiereVistaPrevia(GOOGLE, true)).toBe(false);
+    expect(quiereVistaPrevia(GOOGLE, false)).toBe(true);
+    expect(quiereVistaPrevia(NAVEGADOR, false)).toBe(false);
   });
 });
 
