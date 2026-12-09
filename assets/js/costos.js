@@ -52,7 +52,6 @@ async function loadCostosGenerales() {
       document.getElementById('c-bolsa').value = data.bolsa || '';
       document.getElementById('c-reforzada-venta').value = data.reforzadaVenta || '';
       document.getElementById('c-reforzada-costo').value = data.reforzadaCosto || '';
-      document.getElementById('c-disable-2ml').checked = !!data.disable2ml;
       calcTotalInsumos();
     }
   } catch(e) {
@@ -72,13 +71,13 @@ window.guardarCostosGenerales = async () => {
       bolsa: +document.getElementById('c-bolsa').value || 0,
       reforzadaVenta: +document.getElementById('c-reforzada-venta').value || 0,
       reforzadaCosto: +document.getElementById('c-reforzada-costo').value || 0,
-      disable2ml: document.getElementById('c-disable-2ml').checked,
       actualizadoEn: Date.now()
     };
     
-    await setDoc(doc(db, 'config', 'costosOperativos'), data);
+    // merge: el 2 ml (disable2ml) se prende/apaga en Ajustes y aquí no se toca.
+    await setDoc(doc(db, 'config', 'costosOperativos'), data, { merge: true });
     // La tienda solo lee esto; tus costos quedan privados (config/costosOperativos).
-    await setDoc(doc(db, 'config', 'tienda'), { disable2ml: data.disable2ml, reforzadaVenta: data.reforzadaVenta }, { merge: true });
+    await setDoc(doc(db, 'config', 'tienda'), { reforzadaVenta: data.reforzadaVenta }, { merge: true });
     toast('Costos actualizados correctamente', 'success');
   } catch(e) {
     toast('Error al guardar: ' + e.message, 'error');

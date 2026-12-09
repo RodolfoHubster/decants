@@ -44,7 +44,7 @@ const ESTADO_OPTS = [
   { val:'quedo_mal', label:'Quedó mal', icon:'<i class="bi bi-hand-thumbs-down-fill"></i>', color:'#f87171' }
 ];
 
-const TALLAS_DEFAULT = ['2','3','5','10','Resto','Completo'];
+const TALLAS_DEFAULT = ['2','3','5','10','30','Resto','Completo'];
 
 /* ─── HTML del modal ──────────────────────────────────────────────────────── */
 const MODAL_HTML = /* html */`

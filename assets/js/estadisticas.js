@@ -26,7 +26,7 @@ import { toast } from './toast.js';
 import {
   GENEROS, SIN_GENERO, piezasVendidas, filtrarPiezas, resumenPorGenero, rankingPerfumes,
   tallasPorGenero, porDiaSemana, periodoAnterior, cambioPct,
-} from './estadisticas-ventas.js';
+} from './estadisticas-ventas.js?v=2';
 
 let ventas = [];
 let ventasFiltradas = [];
@@ -264,9 +264,9 @@ function renderMovimiento() {
     const t = tallasPorGenero(enPeriodo);
     const filas = generos.filter(g => !movGenero || g === movGenero);
     document.getElementById('mov-tallas').innerHTML = `<table class="tallas-tabla">
-      <thead><tr><th></th><th>2 ml</th><th>3 ml</th><th>5 ml</th><th>10 ml</th></tr></thead>
+      <thead><tr><th></th><th>2 ml</th><th>3 ml</th><th>5 ml</th><th>10 ml</th><th>30 ml</th></tr></thead>
       <tbody>${filas.map(g => {
-        const vals = [2, 3, 5, 10].map(k => t[g][k]);
+        const vals = [2, 3, 5, 10, 30].map(k => t[g][k]);
         const max = Math.max(...vals);
         return `<tr><td>${ETIQ_GEN[g]}</td>${vals.map(v => `<td class="${v && v === max ? 'max' : ''}">${v || '—'}</td>`).join('')}</tr>`;
       }).join('')}</tbody></table>`;
@@ -738,7 +738,7 @@ function renderProfitability() {
         }
       });
     } else {
-      if (['2','3','5','10'].includes(v.talla) && !activePerfumeIds.has(v.perfumeId)) {
+      if (['2','3','5','10','30'].includes(v.talla) && !activePerfumeIds.has(v.perfumeId)) {
         const name = v.perfumeNombre || 'Desconocido';
         if (!orphans[name]) orphans[name] = 0;
         orphans[name] += (+v.precio || 0) * (+v.cantidad || 1);

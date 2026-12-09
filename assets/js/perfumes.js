@@ -12,7 +12,7 @@ import { sugiereNuevoCliente, siguienteClienteId, nombreCliente } from './pos-cl
 import { construirPrompt, parsearRespuesta, emparejarOpcion } from './ia-perfume.js';
 import { buscarEnCatalogo, armarInspirado, etiquetaCatalogo, agotadoBasico } from './inspirado.js?v=2';
 import { ATAJOS, FILTROS_VACIOS, filtrarPerfumes, contarAtajos, cuantosActivos, ordenarPerfumes, restaurarFiltros, ordenarPorBusqueda } from './filtros-perfumes.js?v=2';
-import { textoPrecios } from './compartir-perfume.js?v=2';
+import { textoPrecios } from './compartir-perfume.js?v=3';
 import { vistaPerfumes } from './esqueleto.js?v=2';
 import { alAgregarBotella } from './lotes.js?v=3';
 
@@ -41,7 +41,7 @@ let familiasData = [];
 let tiposData    = [];
 // Lo que la tienda vende de verdad (2 ml apagado, precio del PRO): el texto y
 // la imagen de un perfume dicen lo mismo que la tienda.
-let tiendaCfg = { disable2ml: false, proExtra: 0 };
+let tiendaCfg = { disable2ml: false, proExtra: 0, tallasApagadas: [], proApagados: {} };
 // ── Definir addToPosCart para la vista POS Rápido ──
 function leerCanasta() {
   try { return JSON.parse(localStorage.getItem('posCart') || '[]'); }
@@ -147,7 +147,10 @@ async function loadAll() {
     getDocs(collection(db, 'accesorios')),
     getDoc(doc(db, 'config', 'tienda')).then(snap => {
       const t = snap.exists() ? snap.data() : {};
-      tiendaCfg = { disable2ml: !!t.disable2ml, proExtra: Number(t.reforzadaVenta) || 0 };
+      tiendaCfg = {
+        disable2ml: !!t.disable2ml, proExtra: Number(t.reforzadaVenta) || 0,
+        tallasApagadas: Array.isArray(t.tallasApagadas) ? t.tallasApagadas : [], proApagados: t.proApagados || {},
+      };
     }).catch(() => {})
   ]);
 
@@ -773,7 +776,7 @@ window.imagenPerfume = async (id) => {
   const p = perfumes.find(x => x.id === id);
   if (!p || p.isAccesorio) return;
   try {
-    const { abrirImagenPerfume } = await import('./lienzo-perfume.js?v=2');
+    const { abrirImagenPerfume } = await import('./lienzo-perfume.js?v=3');
     abrirImagenPerfume(p, tiendaCfg);
   } catch (e) {
     toast('No se pudo abrir la imagen: ' + e.message, 'error');
@@ -1075,7 +1078,7 @@ function limpiarFormularioPerfume() {
   document.getElementById('p-id').value = '';
   document.getElementById('p-nombre').value = '';
   document.getElementById('p-desc').value = '';
-  ['2','3','5','10'].forEach(k => { document.getElementById('px' + k).value = ''; });
+  ['2','3','5','10','30'].forEach(k => { document.getElementById('px' + k).value = ''; });
 
   document.getElementById('p-novedad').checked = false;
   document.getElementById('p-estado').value = 'visible';
@@ -1245,7 +1248,7 @@ window.edit = (id) => {
   setTimeout(() => { document.getElementById('p-marca').value = p.marca || ''; }, 80);
   document.getElementById('p-desc').value    = p.descripcion || '';
   const pr = p.precios || {};
-  ['2','3','5','10'].forEach(k => { document.getElementById('px' + k).value = pr[k] || ''; });
+  ['2','3','5','10','30'].forEach(k => { document.getElementById('px' + k).value = pr[k] || ''; });
   
   if (p.archivado) document.getElementById('p-estado').value = 'archivado';
   else if (p.activo === false) document.getElementById('p-estado').value = 'oculto';
@@ -1515,7 +1518,8 @@ window.save = async () => {
       '2':  +document.getElementById('px2').value  || 0,
       '3':  +document.getElementById('px3').value  || 0,
       '5':  +document.getElementById('px5').value  || 0,
-      '10': +document.getElementById('px10').value || 0
+      '10': +document.getElementById('px10').value || 0,
+      '30': +document.getElementById('px30').value || 0
     };
     const tamanos = Object.keys(precios).filter(k => precios[k] > 0);
     const estado = document.getElementById('p-estado').value;

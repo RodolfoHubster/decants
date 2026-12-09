@@ -16,7 +16,7 @@ let itemRowCounter = 0;
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pesos = n => '$' + Math.round(n || 0).toLocaleString('es-MX');
-const TALLAS = ['2', '3', '5', '10'];
+const TALLAS = ['2', '3', '5', '10', '30'];
 
 document.addEventListener('DOMContentLoaded', () => {
   renderSidebar('consignaciones');

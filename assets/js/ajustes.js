@@ -2,6 +2,8 @@ import { onAuthStateChanged, db, doc, getDoc, setDoc, updateDoc } from './fireba
 import { renderSidebar } from '../../admin/sidebar.js';
 import { auth } from './firebase-config.js';
 import { temporadaVigente } from './temporada.js';
+import { TALLAS_DECANT, disponibilidadDe, tallaEncendida, coloresDe, conTalla, conColor } from './disponibilidad.js';
+import { COLORES_PRO, TALLAS_PRO } from './pro.js?v=2';
 
 renderSidebar('ajustes');
 
@@ -153,4 +155,83 @@ window.guardarTemporada = async () => {
   }
 };
 
-onAuthStateChanged(auth, user => { if (user) cargarTemporada(); });
+// ── Disponibilidad: tamaños y colores PRO (disponibilidad.js → config/tienda) ──
+// Cada apagador se guarda al tocarlo, por campo: no se pisa lo demás de config/tienda.
+let disp = disponibilidadDe({});
+
+function pintarDisponibilidad() {
+  const tallas = document.getElementById('disp-tallas');
+  const pro = document.getElementById('disp-pro');
+  if (!tallas || !pro) return;
+  tallas.innerHTML = TALLAS_DECANT.map(t => {
+    const on = tallaEncendida(disp, t);
+    return `<label class="disp-fila${on ? '' : ' off'}">
+      <span><b>${t} ml</b><small>${on ? 'Hay' : 'Agotado'}</small></span>
+      <span class="sw"><input type="checkbox" role="switch" data-disp-talla="${t}" ${on ? 'checked' : ''} aria-label="${t} ml disponible"><i></i></span>
+    </label>`;
+  }).join('');
+  pro.innerHTML = `<div class="disp-pro-fila encabezado"><span>Color</span>${TALLAS_PRO.map(t => `<span>${t} ml</span>`).join('')}</div>`
+    + COLORES_PRO.map(c => `<div class="disp-pro-fila">
+      <span class="disp-color"><i style="--c:${c.hex}"></i>${c.nombre}</span>
+      ${TALLAS_PRO.map(t => {
+        const on = coloresDe(disp, t).some(x => x.id === c.id);
+        return `<span class="sw"><input type="checkbox" role="switch" data-disp-color="${c.id}" data-disp-pro="${t}" ${on ? 'checked' : ''} aria-label="${c.nombre} en ${t} ml"><i></i></span>`;
+      }).join('')}
+    </div>`).join('');
+}
+
+async function cargarDisponibilidad() {
+  try {
+    const snap = await getDoc(TIENDA());
+    disp = disponibilidadDe(snap.exists() ? snap.data() : {});
+  } catch (e) {
+    console.error('No se pudo leer la disponibilidad', e);
+  }
+  pintarDisponibilidad();
+}
+
+/** Guarda por campo; si config/tienda aún no existe, lo crea. */
+async function guardarEnTienda(cambios) {
+  try {
+    await updateDoc(TIENDA(), cambios);
+  } catch (e) {
+    if (e?.code !== 'not-found') throw e;
+    await setDoc(TIENDA(), cambios, { merge: true });
+  }
+}
+
+document.addEventListener('change', async e => {
+  const input = e.target.closest('[data-disp-talla], [data-disp-color]');
+  if (!input) return;
+  const on = input.checked;
+  const antes = disp;
+  input.disabled = true;
+  try {
+    if (input.dataset.dispTalla) {
+      const talla = input.dataset.dispTalla;
+      const { tallasApagadas, disable2ml } = conTalla(disp, talla, on);
+      await guardarEnTienda({ tallasApagadas, disable2ml });
+      // El 2 ml también vive en tus costos: si no, el panel lo regresaría como estaba.
+      if (talla === '2') await setDoc(doc(db, 'config', 'costosOperativos'), { disable2ml }, { merge: true });
+      disp = disponibilidadDe({ tallasApagadas, proApagados: Object.fromEntries(Object.entries(disp.proApagados).map(([k, s]) => [k, [...s]])) });
+      toast(`${talla} ml: ${on ? 'disponible' : 'agotado en toda la tienda'}`, on ? 'success' : 'info');
+    } else {
+      const talla = input.dataset.dispPro;
+      const color = input.dataset.dispColor;
+      const lista = conColor(disp, talla, color, on);
+      await guardarEnTienda({ [`proApagados.${talla}`]: lista });
+      const proApagados = Object.fromEntries(Object.entries(disp.proApagados).map(([k, s]) => [k, [...s]]));
+      proApagados[talla] = lista;
+      disp = disponibilidadDe({ tallasApagadas: [...disp.apagadas], proApagados });
+      const nombre = COLORES_PRO.find(c => c.id === color)?.nombre || color;
+      toast(`PRO ${nombre} de ${talla} ml: ${on ? 'disponible' : 'agotado'}`, on ? 'success' : 'info');
+    }
+  } catch (err) {
+    console.error(err);
+    disp = antes;
+    toast('No se pudo guardar: ' + err.message, 'error');
+  }
+  pintarDisponibilidad();
+});
+
+onAuthStateChanged(auth, user => { if (user) { cargarTemporada(); cargarDisponibilidad(); } });

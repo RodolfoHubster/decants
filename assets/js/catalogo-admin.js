@@ -120,7 +120,10 @@ async function cargar() {
     perfumes = [];
     ps.forEach(d => perfumes.push({ id: d.id, ...d.data() }));
     const t = conf && conf.exists() ? conf.data() : {};
-    tienda = { disable2ml: !!t.disable2ml, proExtra: Number(t.reforzadaVenta) || 0 };
+    tienda = {
+      disable2ml: !!t.disable2ml, proExtra: Number(t.reforzadaVenta) || 0,
+      tallasApagadas: Array.isArray(t.tallasApagadas) ? t.tallasApagadas : [], proApagados: t.proApagados || {},
+    };
     // Si alguna marca trae su propio logo (campo `logo` con URL), manda sobre el guardado.
     if (ms) ms.forEach(d => { const m = d.data(); if (m.logo && m.nombre) logosExtra[m.nombre] = m.logo; });
 

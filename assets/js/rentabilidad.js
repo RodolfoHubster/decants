@@ -276,7 +276,7 @@ export function rentabilidadPorBotella(p, hist, costosOp, consignados = []) {
         decantsProy = decants * factor;
         ingresoProy = ingreso * factor;
       } else {
-        const tallas = ['2', '3', '5', '10'].filter(k => +precios[k] > 0);
+        const tallas = ['2', '3', '5', '10', '30'].filter(k => +precios[k] > 0);
         const mlProm = tallas.length ? tallas.reduce((s, k) => s + +k, 0) / tallas.length : 5;
         const precioProm = tallas.length ? tallas.reduce((s, k) => s + +precios[k], 0) / tallas.length : 0;
         decantsProy = Math.max(0, tamano - ajuste) / mlProm;

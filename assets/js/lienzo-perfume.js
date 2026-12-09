@@ -7,7 +7,7 @@
  * compartir-perfume.js (puro, con tests). Desde la ventana se comparte (celular),
  * se copia (para pegarla en WhatsApp Web) o se guarda.
  */
-import { datosTarjeta, partirLineas } from './compartir-perfume.js?v=2';
+import { datosTarjeta, partirLineas } from './compartir-perfume.js?v=3';
 import { imgCompartir, imgOPlaceholder } from './cloudinary.js?v=2';
 import { toast } from './toast.js';
 

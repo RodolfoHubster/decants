@@ -15,7 +15,8 @@
  *   https://fitoscents.com/...
  */
 import { parsearFicha } from './ficha.js';
-import { opcionesRapidas } from './compra-rapida.js';
+import { opcionesRapidas } from './compra-rapida.js?v=3';
+import { disponibilidadDe, tallaEncendida, coloresDe } from './disponibilidad.js';
 import { slugDe } from './slug.js';
 
 export const SITIO = 'https://fitoscents.com/';
@@ -53,11 +54,12 @@ const esPerfume = p => !(p.tipo === 'paquete' || p.esPaquete || p.isAccesorio ||
 
 /**
  * Tamaños a la venta, de chico a grande, con el ahorro absoluto (nunca precio
- * por ml), y el PRO si hay. Respeta el 2 ml apagado en la tienda. Un precio
+ * por ml), y el PRO si hay. Respeta los tamaños y colores PRO apagados en la
+ * tienda (disponibilidad.js; `disable2ml` es el dato viejo del 2 ml). Un precio
  * vacío es "esa talla no se vende": no sale.
  * @returns {{tallas:Array<{ml:string, precio:number, ahorro:number}>, pro:null|{tallas:string[], extra:number}}}
  */
-export function preciosDe(p, { disable2ml = false, proExtra = 0 } = {}) {
+export function preciosDe(p, { disable2ml = false, proExtra = 0, tallasApagadas = [], proApagados = {} } = {}) {
   if (!p) return { tallas: [], pro: null };
   if (!esPerfume(p)) {
     const tallas = Object.entries(p.precios || {})
@@ -66,7 +68,8 @@ export function preciosDe(p, { disable2ml = false, proExtra = 0 } = {}) {
       .map(([k, v]) => ({ ml: String(k), precio: +v, ahorro: 0 }));
     return { tallas, pro: null };
   }
-  const ops = opcionesRapidas(p, { permitida: k => !(disable2ml && String(k) === '2'), proExtra });
+  const disp = disponibilidadDe({ disable2ml, tallasApagadas, proApagados });
+  const ops = opcionesRapidas(p, { permitida: k => tallaEncendida(disp, k), proExtra, hayColor: t => coloresDe(disp, t).length > 0 });
   const pros = ops.filter(o => o.pro);
   return {
     tallas: ops.filter(o => !o.pro).map(o => ({ ml: o.size, precio: o.price, ahorro: o.ahorro })),

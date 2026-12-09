@@ -12,7 +12,7 @@ import { aMs } from './alertas.js';
 
 export const GENEROS = ['Caballero', 'Dama', 'Unisex'];
 export const SIN_GENERO = 'Sin género';
-export const TALLAS_DECANT = [2, 3, 5, 10];
+export const TALLAS_DECANT = [2, 3, 5, 10, 30];
 
 const norm = t => String(t || '').normalize('NFD').replace(/[̀-ͯ]/g, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
@@ -124,10 +124,10 @@ export function rankingPerfumes(piezas) {
   return [...por.values()].sort((a, b) => b.piezas - a.piezas || b.importe - a.importe || a.nombre.localeCompare(b.nombre, 'es'));
 }
 
-/** Decants por talla en cada género: { Caballero: {2:n, 3:n, 5:n, 10:n, otras:n}, ... }. */
+/** Decants por talla en cada género: { Caballero: {2:n, 3:n, 5:n, 10:n, 30:n, otras:n}, ... }. */
 export function tallasPorGenero(piezas) {
   const res = {};
-  [...GENEROS, SIN_GENERO].forEach(g => { res[g] = { 2: 0, 3: 0, 5: 0, 10: 0, otras: 0 }; });
+  [...GENEROS, SIN_GENERO].forEach(g => { res[g] = { 2: 0, 3: 0, 5: 0, 10: 0, 30: 0, otras: 0 }; });
   (piezas || []).filter(x => x.tipo === 'decant' && x.piezas > 0).forEach(x => {
     const ml = Math.round(x.ml / x.piezas);
     res[x.genero][TALLAS_DECANT.includes(ml) ? ml : 'otras'] += x.piezas;

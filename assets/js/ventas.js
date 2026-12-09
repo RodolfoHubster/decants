@@ -1254,7 +1254,7 @@ window.save = async () => {
           isAccesorio.stock = newStock;
         } catch(e) { console.error('Error actualizando stock accesorio', e); }
       } else {
-        if (['2','3','5','10'].includes(data.talla)) {
+        if (['2','3','5','10','30'].includes(data.talla)) {
           if (window.checkLoteOverflow) window.checkLoteOverflow(data.perfumeId, data.loteId, parseInt(data.talla) * (+data.cantidad||1));
         }
       }
@@ -2400,7 +2400,7 @@ window.saveDia = async () => {
           if (isAccesorio) {
             restarAccesorio.set(dataObj.perfumeId, (restarAccesorio.get(dataObj.perfumeId) || 0) + (+dataObj.cantidad || 1));
           } else {
-            if (['2','3','5','10'].includes(dataObj.talla)) {
+            if (['2','3','5','10','30'].includes(dataObj.talla)) {
               if (window.checkLoteOverflow) window.checkLoteOverflow(dataObj.perfumeId, dataObj.loteId, parseInt(dataObj.talla) * (+dataObj.cantidad||1));
             }
           }

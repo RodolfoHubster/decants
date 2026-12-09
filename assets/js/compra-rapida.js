@@ -6,18 +6,19 @@
  * paquetes (hay que escoger perfumes) se compran desde la ficha.
  */
 import { ahorroPorTalla } from './precios.js';
-import { opcionesPro, sufijoPro } from './pro.js';
+import { opcionesPro, sufijoPro } from './pro.js?v=2';
 
 /**
  * Lo que se puede agregar desde la tarjeta: tamaños normales de chico a grande
  * y después los PRO.
  * @param {object} p
- * @param {{permitida?:(talla:string)=>boolean, agotado?:boolean, proExtra?:number}} [opciones]
- *   `permitida` deja fuera tallas apagadas en la tienda (el 2 ml); `proExtra`
- *   es lo que cuesta de más el PRO (sin él no hay PRO).
+ * @param {{permitida?:(talla:string)=>boolean, agotado?:boolean, proExtra?:number, hayColor?:(talla:string)=>boolean}} [opciones]
+ *   `permitida` deja fuera tallas apagadas en la tienda (disponibilidad.js);
+ *   `proExtra` es lo que cuesta de más el PRO (sin él no hay PRO); `hayColor`
+ *   quita el PRO de un tamaño sin colores.
  * @returns {Array<{id:string, size:string, price:number, ahorro:number, pro:boolean}>}
  */
-export function opcionesRapidas(p, { permitida = () => true, agotado = false, proExtra = 0 } = {}) {
+export function opcionesRapidas(p, { permitida = () => true, agotado = false, proExtra = 0, hayColor = () => true } = {}) {
   if (!p || agotado || p.tipo === 'paquete' || p.tipo === 'accesorio' || p.isAccesorio) return [];
   const pr = p.precios || (p.ml && p.precio ? { [p.ml]: p.precio } : {});
   const sizes = Object.entries(pr)
@@ -26,7 +27,7 @@ export function opcionesRapidas(p, { permitida = () => true, agotado = false, pr
   const normales = sizes.map(([k, v]) => ({
     id: String(k), size: String(k), price: +v, ahorro: ahorroPorTalla(sizes, k, v), pro: false,
   }));
-  const pros = opcionesPro(pr, proExtra).map(o => ({
+  const pros = opcionesPro(pr, proExtra, hayColor).map(o => ({
     id: `${o.talla}-pro`, size: o.talla, price: o.precio, ahorro: 0, pro: true,
   }));
   return [...normales, ...pros];

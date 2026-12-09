@@ -22,15 +22,16 @@ export const COLORES_PRO = [
 export const colorPro = id => COLORES_PRO.find(c => c.id === id) || null;
 
 /**
- * Presentaciones PRO de un perfume: solo en 5 y 10 ml que se vendan (precio > 0)
- * y si hay precio extra configurado.
+ * Presentaciones PRO de un perfume: solo en 5 y 10 ml que se vendan (precio > 0),
+ * si hay precio extra configurado y si queda algún color en ese tamaño
+ * (`hayColor`, de disponibilidad.js; sin él, todos).
  * @returns {Array<{talla:string, precio:number}>}
  */
-export function opcionesPro(precios, extra) {
+export function opcionesPro(precios, extra, hayColor = () => true) {
   const ex = Number(extra) || 0;
   if (ex <= 0) return [];
   return TALLAS_PRO
-    .filter(t => Number((precios || {})[t]) > 0)
+    .filter(t => Number((precios || {})[t]) > 0 && hayColor(t))
     .map(t => ({ talla: t, precio: Number(precios[t]) + ex }));
 }
 
