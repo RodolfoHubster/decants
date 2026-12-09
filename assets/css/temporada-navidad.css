@@ -1,0 +1,602 @@
+/* ══════════════════════════════════════════════════════════════════
+   Temporada de Navidad.
+   Todo aplica SOLO bajo html[data-temporada="navidad"], que pone
+   catalog.js cuando la temporada está vigente (Ajustes → Temporada).
+   Los dibujos los pone catalog.js desde deco-navidad.js.
+   Fuera de fechas este archivo no cambia nada de la tienda.
+
+   Base: el negro y el dorado de siempre. Acentos: rojo, verde pino y
+   oro. Contraste AA: el rojo claro solo como texto sobre fondo oscuro
+   (≈7:1) y, sobre el rojo de los botones, texto blanco (≈4.6:1).
+   ══════════════════════════════════════════════════════════════════ */
+
+html[data-temporada="navidad"] {
+  --navidad:        #ff6b6b;   /* texto y detalles sobre fondo oscuro */
+  --navidad-rojo:   #d93a40;   /* rellenos (botones, etiquetas) */
+  --navidad-hover:  #e54c52;
+  --navidad-verde:  #3fbf7f;
+  --navidad-oro:    #f2c75c;
+  --navidad-soft:   rgba(217, 58, 64, .12);
+  --navidad-border: rgba(255, 107, 107, .42);
+  --navidad-glow:   rgba(255, 107, 107, .26);
+  --navidad-ink:    #ffffff;   /* texto sobre el rojo */
+}
+
+/* ── Los dibujos (deco-navidad.js) ───────────────────────────────── */
+html[data-temporada="navidad"] .es-cuerpo { fill: var(--navidad-rojo); }
+html[data-temporada="navidad"] .esfera-verde .es-cuerpo { fill: #23864f; }
+html[data-temporada="navidad"] .esfera-dorada .es-cuerpo { fill: #d4a63c; }
+html[data-temporada="navidad"] .es-tapa { fill: #c9b27a; }
+html[data-temporada="navidad"] .es-gancho { color: #c9b27a; }
+html[data-temporada="navidad"] .es-franja { stroke: rgba(255, 236, 180, .55); }
+html[data-temporada="navidad"] .es-brillo { stroke: rgba(255, 255, 255, .55); }
+html[data-temporada="navidad"] .rg-caja,
+html[data-temporada="navidad"] .rg-tapa { fill: #23864f; }
+html[data-temporada="navidad"] .rg-tapa { filter: brightness(1.12); }
+html[data-temporada="navidad"] .rg-liston,
+html[data-temporada="navidad"] .rg-mono { fill: var(--navidad-rojo); }
+html[data-temporada="navidad"] .ac-hoja { fill: #2a7a4b; }
+html[data-temporada="navidad"] .ac-bola { fill: var(--navidad-rojo); }
+html[data-temporada="navidad"] :where(.deco-temporada, .deco-pantalla, .modal-deco, .cart-empty-deco) svg { display: block; width: 100%; height: auto; }
+
+/* ── Decoración del inicio: luces y copos ────────────────────────── */
+html[data-temporada="navidad"] .deco-temporada {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 0;
+  overflow: hidden;
+}
+/* Serie de luces: un mosaico chico que se repite de orilla a orilla. */
+html[data-temporada="navidad"] .dn-luces {
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 26px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='26' viewBox='0 0 96 26'%3E%3Cpath d='M0 3 Q12 11 24 3 T48 3 T72 3 T96 3' fill='none' stroke='%233b4f40' stroke-width='1.5'/%3E%3Cg%3E%3Crect x='10.5' y='6' width='3' height='3' rx='.6' fill='%23999'/%3E%3Cellipse cx='12' cy='13' rx='3.4' ry='5' fill='%23ff5a5f'/%3E%3Crect x='34.5' y='6' width='3' height='3' rx='.6' fill='%23999'/%3E%3Cellipse cx='36' cy='13' rx='3.4' ry='5' fill='%23f2c75c'/%3E%3Crect x='58.5' y='6' width='3' height='3' rx='.6' fill='%23999'/%3E%3Cellipse cx='60' cy='13' rx='3.4' ry='5' fill='%233fbf7f'/%3E%3Crect x='82.5' y='6' width='3' height='3' rx='.6' fill='%23999'/%3E%3Cellipse cx='84' cy='13' rx='3.4' ry='5' fill='%236cb8ff'/%3E%3C/g%3E%3C/svg%3E") repeat-x 0 0 / 96px 26px;
+  opacity: .75;
+  animation: dn-brillo 2.6s ease-in-out infinite alternate;
+}
+@keyframes dn-brillo {
+  from { opacity: .55; filter: brightness(.9); }
+  to   { opacity: .9;  filter: brightness(1.2) drop-shadow(0 0 4px rgba(255, 220, 150, .35)); }
+}
+html[data-temporada="navidad"] .dn-copo {
+  position: absolute;
+  width: 16px;
+  color: #fff;
+  opacity: .14;
+}
+html[data-temporada="navidad"] .dn-copo.n1 { top: 46px; left: 6%;  width: 20px; }
+html[data-temporada="navidad"] .dn-copo.n2 { top: 96px; right: 7%; width: 26px; opacity: .1; }
+html[data-temporada="navidad"] .dn-copo.n3 { top: 64px; right: 22%; width: 12px; }
+@media (min-width: 900px) {
+  html[data-temporada="navidad"] .dn-copo.n1 { width: 30px; }
+  html[data-temporada="navidad"] .dn-copo.n2 { width: 40px; }
+}
+
+/* ── Pestaña de Navidad ──────────────────────────────────────────── */
+html[data-temporada="navidad"] .ftab-temporada {
+  color: var(--navidad);
+  border-color: var(--navidad-border);
+  background: var(--navidad-soft);
+  transition: border-color var(--transition), box-shadow var(--transition), background var(--transition), color var(--transition);
+}
+html[data-temporada="navidad"] .ftab-temporada:hover {
+  border-color: var(--navidad);
+  box-shadow: 0 0 0 3px var(--navidad-soft), 0 0 14px var(--navidad-glow);
+}
+html[data-temporada="navidad"] .ftab-temporada.active {
+  background: var(--navidad-rojo);
+  border-color: var(--navidad-rojo);
+  color: var(--navidad-ink);
+  box-shadow: 0 0 16px var(--navidad-glow);
+}
+
+/* ── Tarjetas de paquetes de temporada (grid) ────────────────────── */
+html[data-temporada="navidad"] .pcard-temporada {
+  border-color: var(--navidad-border) !important;   /* la tarjeta de paquete trae borde dorado en línea */
+  box-shadow: 0 4px 20px var(--navidad-soft) !important;
+}
+html[data-temporada="navidad"] .pcard-temporada:hover {
+  transform: translateY(-4px);
+  border-color: var(--navidad) !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, .55), 0 0 0 1px var(--navidad-border), 0 0 22px var(--navidad-glow) !important;
+}
+html[data-temporada="navidad"] .tag-temporada {
+  position: absolute;
+  top: 8px; left: 8px;
+  z-index: 2;
+  display: flex; align-items: center; gap: 4px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: var(--navidad-rojo);
+  color: var(--navidad-ink);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .4px;
+}
+html[data-temporada="navidad"] .pcard-temporada .card-marca { color: var(--navidad) !important; }
+
+/* ── Franja especial ─────────────────────────────────────────────── */
+html[data-temporada="navidad"] .temporada-franja {
+  position: relative;
+  max-width: 1200px;
+  margin: 12px 16px 24px;
+  padding: 40px 0 22px;
+  border: 1px solid var(--navidad-border);
+  border-radius: 24px;
+  background:
+    radial-gradient(80% 120% at 100% 0%, var(--navidad-soft), transparent 65%),
+    radial-gradient(70% 90% at 0% 100%, rgba(63, 191, 127, .08), transparent 60%),
+    var(--bg-card);
+  box-shadow: 0 18px 50px rgba(0, 0, 0, .35);
+  overflow: hidden;
+}
+@media (min-width: 1232px) {
+  html[data-temporada="navidad"] .temporada-franja { margin-left: auto; margin-right: auto; }
+}
+/* Serie de luces arriba de la franja (la misma del inicio). */
+html[data-temporada="navidad"] .temporada-franja::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 26px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='96' height='26' viewBox='0 0 96 26'%3E%3Cpath d='M0 3 Q12 11 24 3 T48 3 T72 3 T96 3' fill='none' stroke='%233b4f40' stroke-width='1.5'/%3E%3Cg%3E%3Crect x='10.5' y='6' width='3' height='3' rx='.6' fill='%23999'/%3E%3Cellipse cx='12' cy='13' rx='3.4' ry='5' fill='%23ff5a5f'/%3E%3Crect x='34.5' y='6' width='3' height='3' rx='.6' fill='%23999'/%3E%3Cellipse cx='36' cy='13' rx='3.4' ry='5' fill='%23f2c75c'/%3E%3Crect x='58.5' y='6' width='3' height='3' rx='.6' fill='%23999'/%3E%3Cellipse cx='60' cy='13' rx='3.4' ry='5' fill='%233fbf7f'/%3E%3Crect x='82.5' y='6' width='3' height='3' rx='.6' fill='%23999'/%3E%3Cellipse cx='84' cy='13' rx='3.4' ry='5' fill='%236cb8ff'/%3E%3C/g%3E%3C/svg%3E") repeat-x 8px 0 / 96px 26px;
+  opacity: .8;
+  pointer-events: none;
+}
+html[data-temporada="navidad"] .tf-inner { display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+html[data-temporada="navidad"] .tf-head { padding: 0 20px; }
+@media (min-width: 900px) {
+  html[data-temporada="navidad"] .temporada-franja { padding: 44px 0 26px; }
+  html[data-temporada="navidad"] .tf-inner {
+    display: grid;
+    grid-template-columns: minmax(280px, 360px) minmax(0, 1fr);
+    align-items: center;
+    gap: 8px;
+  }
+  html[data-temporada="navidad"] .tf-head { padding: 0 8px 0 32px; }
+  html[data-temporada="navidad"] .tf-carrusel { padding-right: 28px; }
+}
+html[data-temporada="navidad"] .tf-kicker {
+  display: inline-flex; align-items: center; gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1.2px;
+  color: var(--navidad-verde);
+}
+html[data-temporada="navidad"] .tf-head h2 {
+  margin: 6px 0 6px;
+  font-size: clamp(22px, 5.5vw, 32px);
+  line-height: 1.15;
+  color: var(--text-primary);
+}
+html[data-temporada="navidad"] .tf-head p {
+  margin: 0 0 14px;
+  max-width: 560px;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+html[data-temporada="navidad"] .tf-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  min-height: 44px;
+  padding: 0 20px;
+  border: 1px solid var(--navidad-rojo);
+  border-radius: 999px;
+  background: var(--navidad-rojo);
+  color: var(--navidad-ink);
+  font-family: var(--font-body);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--transition), box-shadow var(--transition), transform var(--transition);
+}
+html[data-temporada="navidad"] .tf-btn:hover {
+  background: var(--navidad-hover);
+  box-shadow: 0 0 18px var(--navidad-glow);
+  transform: translateY(-1px);
+}
+html[data-temporada="navidad"] .tf-btn:focus-visible,
+html[data-temporada="navidad"] .tf-card:focus-visible,
+html[data-temporada="navidad"] .tt-op:focus-visible {
+  outline: 2px solid var(--navidad-oro);
+  outline-offset: 3px;
+}
+html[data-temporada="navidad"] .tf-carrusel {
+  display: flex;
+  gap: 12px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: 16px;
+  padding: 4px 16px 14px;
+  scrollbar-width: thin;
+  scrollbar-color: var(--navidad-border) transparent;
+  -webkit-overflow-scrolling: touch;
+}
+html[data-temporada="navidad"] .tf-card {
+  flex: 0 0 72%;
+  max-width: 240px;
+  scroll-snap-align: start;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 0 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: var(--bg-card2);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform var(--transition), border-color var(--transition), box-shadow var(--transition);
+}
+@media (min-width: 600px) { html[data-temporada="navidad"] .tf-card { flex-basis: 210px; } }
+html[data-temporada="navidad"] .tf-card:hover {
+  transform: translateY(-4px);
+  border-color: var(--navidad-border);
+  box-shadow: 0 12px 30px rgba(0, 0, 0, .5), 0 0 18px var(--navidad-glow);
+}
+html[data-temporada="navidad"] .tf-img {
+  position: relative;
+  display: flex; align-items: center; justify-content: center;
+  aspect-ratio: 1 / 1;
+  background: var(--bg-card);
+  color: var(--text-faint);
+  font-size: 32px;
+  margin-bottom: 6px;
+}
+html[data-temporada="navidad"] .tf-img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+html[data-temporada="navidad"] .tf-card.agotado .tf-img img { filter: grayscale(1); opacity: .6; }
+html[data-temporada="navidad"] .tf-agotado {
+  position: absolute;
+  top: 8px; left: 8px;
+  padding: 2px 8px;
+  border-radius: 12px;
+  background: #ef4444;
+  color: #fff;
+  font-size: 10px;
+  font-weight: 700;
+}
+html[data-temporada="navidad"] .tf-nombre { padding: 0 12px; font-size: 14px; font-weight: 600; line-height: 1.25; }
+html[data-temporada="navidad"] .tf-precio { padding: 0 12px; font-size: 13px; color: var(--navidad); font-weight: 700; }
+html[data-temporada="navidad"] .tf-ahorro {
+  align-self: flex-start;
+  margin: 2px 12px 0;
+  padding: 2px 8px;
+  border-radius: 10px;
+  background: var(--navidad-verde);
+  color: #062414;
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* ── ¿Quién elige? (modal del paquete personalizable) ────────────── */
+html[data-temporada="navidad"] .tt-selector {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 12px 0 4px;
+}
+html[data-temporada="navidad"] .tt-op {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-card2);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition), background var(--transition), box-shadow var(--transition);
+}
+html[data-temporada="navidad"] .tt-op strong { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+html[data-temporada="navidad"] .tt-op small { font-size: 12px; line-height: 1.35; color: var(--text-muted); }
+html[data-temporada="navidad"] .tt-op:hover { border-color: var(--navidad-border); }
+html[data-temporada="navidad"] .tt-op.on {
+  border-color: var(--navidad);
+  background: var(--navidad-soft);
+  box-shadow: 0 0 14px var(--navidad-soft);
+}
+html[data-temporada="navidad"] .tt-op.on strong { color: var(--navidad); }
+html[data-temporada="navidad"] .cart-item-sorpresa {
+  margin-top: 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--navidad);
+}
+
+/* ══ Scroll de temporada ══════════════════════════════════════════ */
+html[data-temporada="navidad"] {
+  scrollbar-color: rgba(255, 107, 107, .55) var(--bg-dark);
+  scroll-behavior: smooth;
+}
+html[data-temporada="navidad"]::-webkit-scrollbar { width: 10px; }
+html[data-temporada="navidad"]::-webkit-scrollbar-track { background: var(--bg-dark); }
+html[data-temporada="navidad"]::-webkit-scrollbar-thumb {
+  background: linear-gradient(180deg, var(--navidad-rojo), var(--navidad-verde));
+  border: 2px solid var(--bg-dark);
+  border-radius: 999px;
+}
+
+/* ══ Decoración alrededor de la pantalla ══════════════════════════
+   Fija, sin clics y detrás del contenido (como las partículas). */
+html[data-temporada="navidad"] .deco-pantalla {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* Acebo en las esquinas de arriba (debajo del encabezado). */
+html[data-temporada="navidad"] .dn-acebo {
+  position: absolute;
+  top: 64px;
+  width: 54px !important;
+  opacity: .55;
+}
+html[data-temporada="navidad"] .dn-izq { left: 2px; transform: rotate(-12deg); }
+html[data-temporada="navidad"] .dn-der { right: 2px; transform: scaleX(-1) rotate(-12deg); }
+
+/* Nieve que cae: copos chiquitos y transparentes; en el celular, la mitad. */
+html[data-temporada="navidad"] .dn-nieve { position: absolute; inset: 0; }
+html[data-temporada="navidad"] .dn-cae {
+  position: absolute;
+  top: -24px;
+  width: 10px;
+  color: #fff;
+  opacity: .22;
+  animation: dn-cae 16s linear infinite;
+  will-change: transform;
+}
+html[data-temporada="navidad"] .dn-cae.n1  { left: 4%;  width: 9px;  animation-duration: 17s; animation-delay: -3s; }
+html[data-temporada="navidad"] .dn-cae.n2  { left: 13%; width: 13px; animation-duration: 21s; animation-delay: -11s; }
+html[data-temporada="navidad"] .dn-cae.n3  { left: 24%; width: 8px;  animation-duration: 15s; animation-delay: -7s; }
+html[data-temporada="navidad"] .dn-cae.n4  { left: 37%; width: 11px; animation-duration: 19s; animation-delay: -15s; }
+html[data-temporada="navidad"] .dn-cae.n5  { left: 49%; width: 9px;  animation-duration: 23s; animation-delay: -2s; }
+html[data-temporada="navidad"] .dn-cae.n6  { left: 61%; width: 12px; animation-duration: 18s; animation-delay: -9s; }
+html[data-temporada="navidad"] .dn-cae.n7  { left: 72%; width: 8px;  animation-duration: 16s; animation-delay: -13s; }
+html[data-temporada="navidad"] .dn-cae.n8  { left: 83%; width: 13px; animation-duration: 22s; animation-delay: -5s; }
+html[data-temporada="navidad"] .dn-cae.n9  { left: 92%; width: 9px;  animation-duration: 17s; animation-delay: -12s; }
+html[data-temporada="navidad"] .dn-cae.n10 { left: 31%; width: 7px;  animation-duration: 25s; animation-delay: -19s; }
+html[data-temporada="navidad"] .dn-cae.n11 { left: 56%; width: 10px; animation-duration: 20s; animation-delay: -16s; }
+html[data-temporada="navidad"] .dn-cae.n12 { left: 78%; width: 7px;  animation-duration: 24s; animation-delay: -21s; }
+@keyframes dn-cae {
+  0%   { transform: translate3d(0, 0, 0) rotate(0deg); }
+  50%  { transform: translate3d(18px, 55vh, 0) rotate(160deg); }
+  100% { transform: translate3d(-8px, 112vh, 0) rotate(320deg); }
+}
+@media (max-width: 599.98px) {
+  html[data-temporada="navidad"] .dn-cae:nth-child(even) { display: none; }
+  html[data-temporada="navidad"] .dn-acebo { width: 44px !important; opacity: .45; }
+}
+
+/* Esferas colgando y regalos: solo donde sobra orilla a los lados. */
+html[data-temporada="navidad"] .dn-colgante,
+html[data-temporada="navidad"] .dn-regalo { display: none !important; }
+@media (min-width: 1300px) {
+  html[data-temporada="navidad"] .dn-acebo {
+    width: clamp(64px, calc((100vw - 1200px) / 2 - 16px), 120px) !important;
+    opacity: .7;
+  }
+  html[data-temporada="navidad"] .dn-regalo {
+    display: block !important;
+    position: absolute;
+    bottom: 120px;
+    width: clamp(44px, calc((100vw - 1200px) / 2 - 24px), 72px) !important;
+    opacity: .75;
+    filter: drop-shadow(0 0 14px rgba(217, 58, 64, .3));
+  }
+  html[data-temporada="navidad"] .dn-reg-izq { left: 14px; transform: rotate(-6deg); }
+  html[data-temporada="navidad"] .dn-reg-der { right: 14px; transform: rotate(5deg) scale(.85); }
+  html[data-temporada="navidad"] .dn-colgante {
+    display: block !important;
+    position: absolute;
+    top: 62px;
+    width: 18px;
+    padding-top: 96px;
+    opacity: .8;
+    transform-origin: top center;
+    animation: dn-columpio 5s ease-in-out infinite;
+  }
+  html[data-temporada="navidad"] .dn-colgante.c1 { left: clamp(30px, calc((100vw - 1200px) / 4), 70px); }
+  html[data-temporada="navidad"] .dn-colgante.c2 {
+    right: clamp(40px, calc((100vw - 1200px) / 4 + 14px), 84px);
+    padding-top: 60px;
+    animation-delay: -2.2s;
+  }
+  html[data-temporada="navidad"] .dn-colgante::before {
+    content: "";
+    position: absolute;
+    top: 0; left: 50%;
+    width: 1.5px; height: calc(100% - 30px);
+    background: var(--navidad-oro);
+    opacity: .5;
+  }
+}
+@keyframes dn-columpio {
+  0%, 100% { transform: rotate(-4deg); }
+  50%      { transform: rotate(4deg); }
+}
+
+/* La esfera del scroll: su listón crece con --bajada (0 arriba, 1 abajo).
+   Se detiene antes del botón flotante del carrito. */
+html[data-temporada="navidad"] .dp-scroll {
+  position: absolute;
+  top: 62px;
+  right: 3px;
+  width: 16px;
+  height: calc(100vh - 62px - 160px);
+  height: calc(100dvh - 62px - 160px);
+}
+html[data-temporada="navidad"] .dp-hilo {
+  position: absolute;
+  top: 0; left: 50%;
+  width: 2px;
+  margin-left: -1px;
+  height: calc(var(--bajada, 0) * 100% + 6px);
+  background: repeating-linear-gradient(180deg, var(--navidad-rojo) 0 6px, #f4f1ea 6px 12px);   /* listón de bastón */
+  opacity: .6;
+}
+html[data-temporada="navidad"] .dp-esfera {
+  position: absolute;
+  top: calc(var(--bajada, 0) * 100%);
+  left: 0;
+  width: 16px;
+  opacity: .9;
+  filter: drop-shadow(0 0 6px rgba(255, 107, 107, .45));
+}
+@media (min-width: 1300px) {
+  html[data-temporada="navidad"] .dp-scroll { right: 10px; width: 20px; }
+  html[data-temporada="navidad"] .dp-esfera { width: 20px; }
+}
+
+/* ══ Modal: 3 diseños ═════════════════════════════════════════════
+   catalog.js pone data-variante en .modal-box: nieve · esferas · regalo.
+   La decoración va en la esquina de arriba a la izquierda (la X está a la derecha). */
+html[data-temporada="navidad"] .modal-deco {
+  position: absolute;
+  inset: 0;
+  z-index: 3;                 /* debajo de la X (z-index 4) */
+  pointer-events: none;
+  overflow: hidden;
+  border-radius: inherit;
+}
+html[data-temporada="navidad"] .modal-deco > * { display: none; position: absolute; }
+
+/* 1 · Nieve */
+html[data-temporada="navidad"] .modal-box[data-variante="nieve"] {
+  border-color: rgba(190, 225, 255, .3);
+  background-image: radial-gradient(70% 40% at 0% 0%, rgba(190, 225, 255, .08), transparent 70%);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .6), 0 0 50px rgba(160, 210, 255, .08);
+}
+html[data-temporada="navidad"] .modal-box[data-variante="nieve"] .md-copo { display: block; color: #fff; }
+html[data-temporada="navidad"] .modal-box[data-variante="nieve"] .md-copo.n1 { top: 12px; left: 12px; width: 30px; opacity: .45; }
+html[data-temporada="navidad"] .modal-box[data-variante="nieve"] .md-copo.n2 { top: 46px; left: 40px; width: 16px; opacity: .3; }
+html[data-temporada="navidad"] .modal-box[data-variante="nieve"] .md-copo.n3 { top: 20px; left: 52px; width: 11px; opacity: .35; }
+
+/* 2 · Esferas colgando */
+html[data-temporada="navidad"] .modal-box[data-variante="esferas"] {
+  border-color: var(--navidad-border);
+  background-image: radial-gradient(70% 45% at 0% 0%, var(--navidad-soft), transparent 70%);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .6), 0 0 50px rgba(217, 58, 64, .12);
+}
+html[data-temporada="navidad"] .modal-box[data-variante="esferas"] .md-esfera {
+  display: block;
+  top: 0;
+  width: 18px;
+  transform-origin: top center;
+  animation: dn-columpio 4.5s ease-in-out infinite;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, .45));
+}
+html[data-temporada="navidad"] .modal-box[data-variante="esferas"] .md-esfera::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 50%;
+  width: 1.5px; height: calc(100% - 26px);
+  background: var(--navidad-oro);
+  opacity: .6;
+}
+html[data-temporada="navidad"] .modal-box[data-variante="esferas"] .md-esfera.e1 { left: 16px; padding-top: 26px; }
+html[data-temporada="navidad"] .modal-box[data-variante="esferas"] .md-esfera.e2 { left: 42px; padding-top: 48px; width: 15px; animation-delay: -1.6s; }
+html[data-temporada="navidad"] .modal-box[data-variante="esferas"] .md-esfera.e3 { left: 64px; padding-top: 16px; width: 13px; animation-delay: -3s; }
+
+/* 3 · Regalo: listón en la esquina y el moño */
+html[data-temporada="navidad"] .modal-box[data-variante="regalo"] {
+  border-color: rgba(63, 191, 127, .4);
+  background-image: radial-gradient(70% 40% at 0% 0%, rgba(63, 191, 127, .08), transparent 70%);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .6), 0 0 50px rgba(63, 191, 127, .1);
+}
+html[data-temporada="navidad"] .modal-box[data-variante="regalo"] .md-liston {
+  display: block;
+  top: 30px; left: -44px;
+  width: 160px; height: 14px;
+  background: linear-gradient(180deg, #e54c52, var(--navidad-rojo) 60%, #b52f35);
+  transform: rotate(-45deg);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, .4);
+  opacity: .9;
+}
+html[data-temporada="navidad"] .modal-box[data-variante="regalo"] .md-mono {
+  display: block;
+  top: 8px; left: 8px;
+  width: 44px !important;
+  filter: drop-shadow(0 0 10px rgba(217, 58, 64, .45));
+}
+@media (min-width: 860px) {
+  html[data-temporada="navidad"] .modal-box[data-variante="nieve"] .md-copo.n1 { width: 40px; }
+  html[data-temporada="navidad"] .modal-box[data-variante="regalo"] .md-mono { width: 54px !important; }
+}
+
+/* ══ Carrito vacío: una esfera colgando y copos ═══════════════════ */
+html[data-temporada="navidad"] .cart-empty { position: relative; overflow: hidden; }
+html[data-temporada="navidad"] .cart-empty > :not(.cart-empty-deco) { position: relative; z-index: 1; }
+html[data-temporada="navidad"] .cart-empty-deco { position: absolute; inset: 0; pointer-events: none; }
+html[data-temporada="navidad"] .ced-esfera {
+  position: absolute;
+  top: 0; right: 46px;
+  width: 22px;
+  padding-top: 96px;
+  transform-origin: top center;
+  animation: dn-columpio 4s ease-in-out infinite;
+}
+html[data-temporada="navidad"] .ced-esfera::before {
+  content: "";
+  position: absolute;
+  top: 0; left: 50%;
+  width: 1.5px; height: 98px;
+  background: var(--navidad-oro);
+  opacity: .55;
+}
+html[data-temporada="navidad"] .ced-copo { position: absolute; color: #fff; opacity: .18; }
+html[data-temporada="navidad"] .ced-copo.n1 { top: 18px; left: 22px; width: 26px; }
+html[data-temporada="navidad"] .ced-copo.n2 { top: 70px; left: 64px; width: 14px; }
+html[data-temporada="navidad"] .ced-copo.n3 { top: 30px; right: 100px; width: 12px; }
+html[data-temporada="navidad"] .cart-empty i { color: var(--navidad); opacity: .8; }
+
+/* ══ Paquete sorpresa ═════════════════════════════════════════════ */
+html[data-temporada="navidad"] .tag-sorpresa {
+  background: var(--bg-dark);
+  color: var(--navidad);
+  border: 1px solid var(--navidad);
+}
+html[data-temporada="navidad"] .sorpresa-caja {
+  border-color: var(--navidad-border);
+  background: var(--navidad-soft);
+}
+html[data-temporada="navidad"] .sorpresa-caja > i,
+html[data-temporada="navidad"] .sorpresa-caja .sorpresa-extra,
+html[data-temporada="navidad"] .cart-precio-extra,
+html[data-temporada="navidad"] .cart-nota-extra,
+html[data-temporada="navidad"] .cart-item-extra { color: var(--navidad); }
+
+/* ══ Sin movimiento para quien lo pide ════════════════════════════ */
+@media (prefers-reduced-motion: reduce) {
+  html[data-temporada="navidad"] { scroll-behavior: auto; }
+  html[data-temporada="navidad"] .dn-luces,
+  html[data-temporada="navidad"] .dn-colgante,
+  html[data-temporada="navidad"] .md-esfera,
+  html[data-temporada="navidad"] .ced-esfera { animation: none; }
+  /* La nieve se queda quieta, repartida. */
+  html[data-temporada="navidad"] .dn-cae { animation: none; top: auto; }
+  html[data-temporada="navidad"] .dn-cae.n1 { top: 20%; } html[data-temporada="navidad"] .dn-cae.n2 { top: 62%; }
+  html[data-temporada="navidad"] .dn-cae.n3 { top: 38%; } html[data-temporada="navidad"] .dn-cae.n4 { top: 80%; }
+  html[data-temporada="navidad"] .dn-cae.n5 { top: 14%; } html[data-temporada="navidad"] .dn-cae.n6 { top: 48%; }
+  html[data-temporada="navidad"] .dn-cae.n7 { top: 70%; } html[data-temporada="navidad"] .dn-cae.n8 { top: 28%; }
+  html[data-temporada="navidad"] .dn-cae.n9 { top: 88%; } html[data-temporada="navidad"] .dn-cae.n10 { top: 55%; }
+  html[data-temporada="navidad"] .dn-cae.n11 { top: 33%; } html[data-temporada="navidad"] .dn-cae.n12 { top: 76%; }
+  html[data-temporada="navidad"] .pcard-temporada,
+  html[data-temporada="navidad"] .tf-card,
+  html[data-temporada="navidad"] .tf-btn,
+  html[data-temporada="navidad"] .ftab-temporada,
+  html[data-temporada="navidad"] .tt-op { transition: none; }
+  html[data-temporada="navidad"] .pcard-temporada:hover,
+  html[data-temporada="navidad"] .tf-card:hover,
+  html[data-temporada="navidad"] .tf-btn:hover { transform: none; }
+}

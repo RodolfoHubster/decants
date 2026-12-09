@@ -1,7 +1,7 @@
 import { onAuthStateChanged, db, doc, getDoc, setDoc, updateDoc } from './firebase-config.js';
 import { renderSidebar } from '../../admin/sidebar.js';
 import { auth } from './firebase-config.js';
-import { temporadaVigente } from './temporada.js';
+import { temporadaVigente, TEMPORADAS, datosTemporada, fechasSugeridas } from './temporada.js?v=3';
 import { TALLAS_DECANT, disponibilidadDe, tallaEncendida, coloresDe, conTalla, conColor } from './disponibilidad.js';
 import { COLORES_PRO, TALLAS_PRO } from './pro.js?v=2';
 
@@ -105,47 +105,73 @@ window.testKey = async () => {
 };
 
 // ── Temporada especial (config/tienda → temporada) ──────────────────────────
-const TEMP_ID = 'halloween';
 const TIENDA = () => doc(db, 'config', 'tienda');
+let temporadaGuardada = null;   // la de config/tienda, para no perder sus textos al cambiar de opción
 
 function pintarEstadoTemporada(t) {
   const el = document.getElementById('temp-estado');
   if (!el) return;
   const vigente = temporadaVigente({ temporada: t });
   el.classList.toggle('on', !!vigente);
+  const nombre = t ? datosTemporada(t.id).nombre : '';
   if (!t || !t.activa) el.textContent = 'Apagada: la tienda se ve como siempre.';
-  else if (vigente) el.textContent = 'Se está viendo en la tienda ahora mismo.';
-  else el.textContent = 'Encendida, pero hoy está fuera de las fechas: no se ve.';
+  else if (vigente) el.textContent = `${nombre}: se está viendo en la tienda ahora mismo.`;
+  else el.textContent = `${nombre}: encendida, pero hoy está fuera de las fechas: no se ve.`;
 }
 
+/** Llena fechas y textos de la temporada del selector: los guardados si es la misma, si no los de siempre. */
+function llenarTemporada(id) {
+  const t = temporadaGuardada && temporadaGuardada.id === id ? temporadaGuardada : null;
+  const f = fechasSugeridas(id);
+  const d = datosTemporada(id);
+  document.getElementById('temp-activa').checked = !!(t && t.activa);
+  document.getElementById('temp-inicio').value = (t && t.inicio) || f.inicio;
+  document.getElementById('temp-fin').value = (t && t.fin) || f.fin;
+  document.getElementById('temp-titulo').value = (t && t.titulo) || '';
+  document.getElementById('temp-texto').value = (t && t.texto) || '';
+  document.getElementById('temp-titulo').placeholder = d.titulo;
+  document.getElementById('temp-texto').placeholder = d.texto;
+}
+
+window.cambiarTemporadaElegida = () => llenarTemporada(document.getElementById('temp-id').value);
+
 async function cargarTemporada() {
+  const sel = document.getElementById('temp-id');
+  sel.innerHTML = Object.values(TEMPORADAS).map(t => `<option value="${t.id}">${t.nombre}</option>`).join('');
   try {
     const snap = await getDoc(TIENDA());
-    const t = snap.exists() ? snap.data().temporada : null;
-    document.getElementById('temp-activa').checked = !!(t && t.activa);
-    document.getElementById('temp-inicio').value = (t && t.inicio) || '2026-10-16';
-    document.getElementById('temp-fin').value = (t && t.fin) || '2026-11-03';
-    pintarEstadoTemporada(t);
+    temporadaGuardada = snap.exists() ? snap.data().temporada || null : null;
   } catch (e) {
     console.error('No se pudo leer la temporada', e);
   }
+  // Abre en la guardada si está encendida; si no, en la que toca por fecha (la de fin más cercana).
+  const porFecha = Object.keys(TEMPORADAS).sort((a, b) => fechasSugeridas(a).fin.localeCompare(fechasSugeridas(b).fin))[0];
+  sel.value = temporadaGuardada && temporadaGuardada.activa && TEMPORADAS[temporadaGuardada.id] ? temporadaGuardada.id : porFecha;
+  llenarTemporada(sel.value);
+  pintarEstadoTemporada(temporadaGuardada);
 }
 
 window.guardarTemporada = async () => {
+  const id = document.getElementById('temp-id').value;
   const activa = document.getElementById('temp-activa').checked;
   const inicio = document.getElementById('temp-inicio').value;
   const fin = document.getElementById('temp-fin').value;
+  const titulo = document.getElementById('temp-titulo').value.trim();
+  const texto = document.getElementById('temp-texto').value.trim();
   if (!inicio || !fin) return toast('Pon la fecha de inicio y la de fin', 'error');
   if (inicio >= fin) return toast('La fecha de fin debe ser después del inicio', 'error');
   const btn = document.getElementById('btn-temp');
   btn.disabled = true;
   try {
     // Por campo (dot-notation): no se pisa disable2ml ni lo demás de config/tienda.
-    const cambios = { 'temporada.id': TEMP_ID, 'temporada.activa': activa, 'temporada.inicio': inicio, 'temporada.fin': fin };
+    // Solo hay una temporada a la vez: guardar Navidad reemplaza a Halloween.
+    const t = { id, activa, inicio, fin, titulo, texto };
+    const cambios = Object.fromEntries(Object.entries(t).map(([k, v]) => [`temporada.${k}`, v]));
     const snap = await getDoc(TIENDA());
     if (snap.exists()) await updateDoc(TIENDA(), cambios);
-    else await setDoc(TIENDA(), { temporada: { id: TEMP_ID, activa, inicio, fin } }, { merge: true });
-    pintarEstadoTemporada({ id: TEMP_ID, activa, inicio, fin });
+    else await setDoc(TIENDA(), { temporada: t }, { merge: true });
+    temporadaGuardada = t;
+    pintarEstadoTemporada(t);
     toast('Temporada guardada. Los visitantes la ven en su siguiente visita.', 'success');
   } catch (e) {
     console.error(e);

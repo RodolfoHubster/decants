@@ -44,7 +44,7 @@ assets/img/marcas/<slug>.png                    ← logos oficiales de las marca
 `visitas.js` (contador propio: `visitas/AAAA-MM-DD {personas}`, sin contar al dueño) ·
 `recordatorios.js` (links a Google Calendar con repetición) ·
 `puntos-externos.js` (decants y probadores en barberías: botella asignada, ml que alcanzan, costo de probadores) ·
-`temporada.js` (temporada especial vigente desde `config/tienda.temporada`; `?temporada=halloween` la simula solo en localhost) ·
+`temporada.js` (temporada especial vigente desde `config/tienda.temporada` `{id, activa, inicio, fin, titulo, texto}`; una a la vez, se elige en Ajustes → Temporada. `TEMPORADAS` trae cada una —`halloween`, `navidad`—: nombre, ícono, textos de la franja, sus 3 diseños de la ficha, el juego del paquete con sorpresa (Truco o Trato / ¿Quién elige?) y sus fechas de siempre (`fechasSugeridas`; Navidad cruza de año). Estilos en `assets/css/temporada-<id>.css`, todo bajo `html[data-temporada="<id>"]`; `?temporada=navidad` la simula solo en localhost) · `deco-navidad.js` (los dibujos de Navidad —luces, copos, acebo, esferas, regalos—; catalog.js los pone en `.deco-temporada`, `.deco-pantalla`, `.modal-deco` y `.cart-empty-deco`; los de Halloween vienen en el HTML) ·
 `sorpresa.js` (paquetes sorpresa como la Calaverita: disponibilidad, una a `precioExtra` por paquete de su temporada, "elige 1" al venderla en el panel) ·
 `notas-olfativas.js` (qué significa cada nota de la pirámide: el globito al pasar el cursor o tocarla; busca alias, la nota contenida más larga y la familia) ·
 `inspirado.js` ("Inspirado en": el original del dupe en `perfume.inspiradoEn`; si está en la tienda enlaza a su página, si no muestra nombre e imagen guardados) ·

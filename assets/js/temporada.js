@@ -68,19 +68,104 @@ export function ofreceTrucoOTrato(paquete, idTemporada) {
     && paquete.temporada === idTemporada && (Number(paquete.maxSeleccion) || 3) >= 2);
 }
 
-/** Los 3 diseños del modal en temporada. */
-export const VARIANTES_MODAL = ['calabaza', 'telarana', 'muertos'];
+/**
+ * Las temporadas que conoce la tienda. Cada una trae su decoración (CSS en
+ * assets/css/temporada-<id>.css), sus textos y sus fechas de siempre; en
+ * Ajustes se elige cuál, se prende y se pueden cambiar fechas y textos.
+ *   juego: el paquete personalizable con "sorpresa" (en Halloween, Truco o Trato).
+ *     {n} = cuántos se eligen, {m} = uno menos.
+ */
+export const TEMPORADAS = {
+  halloween: {
+    id: 'halloween', nombre: 'Halloween', icono: 'bi-moon-stars-fill',
+    titulo: 'Especial Halloween y Día de Muertos',
+    texto: 'Paquetes de temporada para la fiesta y para Día de Muertos.',
+    variantes: ['calabaza', 'telarana', 'muertos'],
+    juego: {
+      titulo: 'Truco o Trato',
+      elegir: { nombre: 'Trato', icono: 'bi-gift', detalle: 'Tú eliges los {n}' },
+      sorpresa: { nombre: 'Truco', icono: 'bi-magic', detalle: 'Eliges {m} y el último es sorpresa' },
+    },
+    caja: { titulo: 'Perfume sorpresa de nuestro caldero', vacia: 'Por ahora el caldero está vacío.' },
+    fechas: { inicio: '10-16', fin: '11-03' },
+  },
+  navidad: {
+    id: 'navidad', nombre: 'Navidad', icono: 'bi-snow',
+    titulo: 'Especial Navidad',
+    texto: 'Paquetes para regalar (o regalarte) esta Navidad. Pide con tiempo para que llegue antes del 24.',
+    variantes: ['nieve', 'esferas', 'regalo'],
+    juego: {
+      titulo: '¿Quién elige?',
+      elegir: { nombre: 'Tú eliges', icono: 'bi-hand-index-thumb', detalle: 'Escoges los {n}' },
+      sorpresa: { nombre: 'Santa elige', icono: 'bi-gift', detalle: 'Escoges {m} y el último es regalo sorpresa' },
+    },
+    caja: { titulo: 'Perfume sorpresa del costal de Santa', vacia: 'Por ahora el costal está vacío.' },
+    fechas: { inicio: '12-01', fin: '01-07' },
+  },
+};
+
+/** Los datos de una temporada; una que no está en la lista toma los de Halloween con su nombre. */
+export function datosTemporada(id) {
+  if (TEMPORADAS[id]) return TEMPORADAS[id];
+  const nombre = String(id || '').replace(/^./, c => c.toUpperCase());
+  return { ...TEMPORADAS.halloween, id: String(id || ''), nombre, titulo: `Especial ${nombre}`, texto: '' };
+}
+
+/** Título y texto de la franja: los que escribiste en Ajustes o los de siempre. */
+export function textosFranja(t) {
+  const d = datosTemporada(t && t.id);
+  const titulo = String((t && t.titulo) || '').trim() || d.titulo;
+  const texto = String((t && t.texto) || '').trim() || d.texto;
+  return { titulo, texto };
+}
+
+/** Los dos botones del juego de un paquete personalizable, con sus textos para `maxSel`. */
+export function textosJuego(idTemporada, maxSel = 3) {
+  const j = datosTemporada(idTemporada).juego;
+  const n = Number(maxSel) || 3;
+  const llenar = s => s.replace('{n}', n).replace('{m}', n - 1);
+  return {
+    titulo: j.titulo,
+    elegir: { ...j.elegir, detalle: llenar(j.elegir.detalle) },
+    sorpresa: { ...j.sorpresa, detalle: llenar(j.sorpresa.detalle) },
+  };
+}
+
+/**
+ * Fechas de siempre de una temporada para el año en curso, como 'AAAA-MM-DD'.
+ * Si ya terminó este año, las del siguiente; si termina en enero, el fin es
+ * del año que sigue (Navidad: 1 de diciembre al 7 de enero).
+ */
+export function fechasSugeridas(idTemporada, hoy = hoyEnTijuana()) {
+  const { inicio, fin } = datosTemporada(idTemporada).fechas;
+  const armar = anio => {
+    const ini = `${anio}-${inicio}`;
+    const f = `${fin < inicio ? anio + 1 : anio}-${fin}`;
+    return { inicio: ini, fin: f };
+  };
+  const anio = Number(String(hoy).slice(0, 4));
+  const r = armar(anio);
+  if (r.fin > hoy) {
+    // Navidad vista en enero: la temporada que sigue vigente es la que empezó el año pasado.
+    const antes = armar(anio - 1);
+    return antes.fin > hoy ? antes : r;
+  }
+  return armar(anio + 1);
+}
+
+/** Los 3 diseños del modal de Halloween (los de cada temporada: TEMPORADAS[id].variantes). */
+export const VARIANTES_MODAL = TEMPORADAS.halloween.variantes;
 
 /**
  * Diseño del modal para un producto: sale de su id, así cada perfume siempre
  * se abre con el mismo (no cambia cada vez que lo abres) y el catálogo queda
- * repartido entre los tres.
+ * repartido entre los tres de la temporada.
  */
-export function varianteModal(id) {
+export function varianteModal(id, variantes = VARIANTES_MODAL) {
   const txt = String(id || '');
   let h = 0;
   for (let i = 0; i < txt.length; i++) h = (h * 31 + txt.charCodeAt(i)) >>> 0;
-  return VARIANTES_MODAL[h % VARIANTES_MODAL.length];
+  return variantes[h % variantes.length];
 }
 
 /**

@@ -45,7 +45,6 @@ if (!ES_PRODUCTO) {
     window.location.replace('producto.html?' + q.toString());
   }
 }
-const NOMBRE_TEMPORADA = { halloween: 'Halloween' };
 import { leerCache, guardarCache, borrarCache } from './catalogo-cache.js?v=3';
 import { precargarImagen } from './imagenes.js';
 import { parsearFicha } from './ficha.js';
@@ -54,7 +53,8 @@ import { resolverInspirado } from './inspirado.js?v=2';
 import { completoVisible, resumenCompleto, mensajeBuscaCompleto } from './completo-decant.js';
 import { opcionesRapidas, precioDesde, eleccionCompleta, itemRapido } from './compra-rapida.js?v=3';
 import { CLAVE_DUENO, CLAVE_ULTIMO_DIA, diaLocal, debeContar } from './visitas.js';
-import { temporadaVigente, temporadaSimulada, paquetesDeTemporada, seleccionRequerida, ofreceTrucoOTrato, varianteModal, progresoScroll } from './temporada.js?v=2';
+import { temporadaVigente, temporadaSimulada, paquetesDeTemporada, seleccionRequerida, ofreceTrucoOTrato, varianteModal, progresoScroll, datosTemporada, textosFranja, textosJuego } from './temporada.js?v=3';
+import { DECO_NAVIDAD } from './deco-navidad.js';
 
 // ── Visitas: una por persona al día, sin contar al dueño ──────────
 const esDueno = (() => { try { return localStorage.getItem(CLAVE_DUENO) === '1'; } catch (e) { return false; } })();
@@ -980,7 +980,7 @@ function cardHTML(p) {
   const etiqueta = deTemporada && p.esSorpresa
     ? '<div class="tag-temporada tag-sorpresa"><i class="bi bi-question-diamond-fill"></i> SORPRESA</div>'
     : deTemporada
-    ? `<div class="tag-temporada"><i class="bi bi-moon-stars-fill"></i> ${escFicha((NOMBRE_TEMPORADA[temporada.id] || temporada.id).toUpperCase())}</div>`
+    ? `<div class="tag-temporada"><i class="bi ${datosTemporada(temporada.id).icono}"></i> ${escFicha(datosTemporada(temporada.id).nombre.toUpperCase())}</div>`
     : (p.tipo === 'paquete' ? '<div class="tag-paquete"><i class="bi bi-box2-heart-fill"></i> PAQUETE</div>' : '');
   return `<a class="pcard ${p.tipo === 'paquete' ? 'pcard-paquete' : ''}${deTemporada ? ' pcard-temporada' : ''}" href="${linkProducto(p)}" data-id="${p.id}" ${p.tipo === 'paquete' ? 'style="border:1px solid var(--gold-b); box-shadow:0 4px 20px rgba(201,168,76,0.1);"' : ''}>
     <div class="card-img">
@@ -1009,10 +1009,42 @@ function ahorroPaquete(p, sizes, k, v) {
   return sv.saving > 0 ? sv.saving : ahorroPorTalla(sizes, k, v);
 }
 
+/** La decoración que no viene en el HTML (la de Halloween sí viene): se pone en sus lugares. */
+const DECORACIONES = { navidad: DECO_NAVIDAD };
+function ponerDecoracion(id) {
+  const d = DECORACIONES[id];
+  if (!d) return;
+  const poner = (sel, html) => document.querySelectorAll(sel).forEach(el => { el.innerHTML = html; });
+  poner('.deco-temporada', d.inicio);
+  poner('.deco-pantalla', d.pantalla);
+  poner('.modal-deco', d.modal);
+  poner('.cart-empty-deco', d.carritoVacio);
+}
+
+/** Textos de la franja y la pestaña con los de la temporada (los de Ajustes mandan). */
+function ponerTextosTemporada() {
+  const d = datosTemporada(temporada.id);
+  const { titulo, texto } = textosFranja(temporada);
+  const h = document.getElementById('temporada-titulo');
+  if (h) h.textContent = titulo;
+  const p = h && h.parentElement.querySelector('p');
+  if (p) { p.textContent = texto; p.hidden = !texto; }
+  const kicker = document.querySelector('.tf-kicker i');
+  if (kicker) kicker.className = `bi ${d.icono}`;
+  const tab = document.getElementById('ftab-temporada');
+  if (tab) {
+    // El filtro compara la pestaña con el id de la temporada (en minúsculas).
+    tab.dataset.g = d.nombre;
+    tab.innerHTML = `<i class="bi ${d.icono}"></i> ${escFicha(d.nombre)}`;
+  }
+}
+
 function aplicarTemporada() {
   if (!temporada) return;
   const paquetes = paquetesDeTemporada(all, temporada.id);
   document.documentElement.dataset.temporada = temporada.id;
+  ponerDecoracion(temporada.id);
+  ponerTextosTemporada();
   document.querySelectorAll('.deco-temporada, .deco-pantalla, .modal-deco, .cart-empty-deco').forEach(el => { el.hidden = false; });
   iniciarAranaScroll();
   // Sin paquetes cargados no hay pestaña ni franja vacías: solo el look.
@@ -1678,7 +1710,7 @@ window.openModal = (id, pushHash = false) => {
   // En temporada cada producto abre con uno de los 3 diseños (siempre el mismo).
   const cajaModal = document.querySelector('#modal .modal-box');
   if (cajaModal) {
-    if (temporada) cajaModal.dataset.variante = varianteModal(p.id);
+    if (temporada) cajaModal.dataset.variante = varianteModal(p.id, datosTemporada(temporada.id).variantes);
     else delete cajaModal.dataset.variante;
   }
   // Quitar el esqueleto del link compartido ANTES de llenar: con .cargando el
@@ -1732,15 +1764,15 @@ window.openModal = (id, pushHash = false) => {
       const disponibles = contarDisponibles(itemsPq);
       const armable = paqueteArmable(itemsPq, maxSel);
       pqItemsEl.innerHTML = `
-        ${temporada && ofreceTrucoOTrato(p, temporada.id) ? `
-        <div class="tt-selector" role="radiogroup" aria-label="Truco o Trato">
+        ${temporada && ofreceTrucoOTrato(p, temporada.id) ? (j => `
+        <div class="tt-selector" role="radiogroup" aria-label="${escFicha(j.titulo)}">
           <button type="button" class="tt-op on" data-modo="trato" role="radio" aria-checked="true" onclick="setModoTT('trato')">
-            <strong><i class="bi bi-gift"></i> Trato</strong><small>${maxSel === 3 ? 'Tú eliges los 3' : `Tú eliges los ${maxSel}`}</small>
+            <strong><i class="bi ${j.elegir.icono}"></i> ${escFicha(j.elegir.nombre)}</strong><small>${escFicha(j.elegir.detalle)}</small>
           </button>
           <button type="button" class="tt-op" data-modo="truco" role="radio" aria-checked="false" onclick="setModoTT('truco')">
-            <strong><i class="bi bi-magic"></i> Truco</strong><small>${maxSel === 3 ? 'Eliges 2 y el tercero es sorpresa' : `Eliges ${maxSel - 1} y el último es sorpresa`}</small>
+            <strong><i class="bi ${j.sorpresa.icono}"></i> ${escFicha(j.sorpresa.nombre)}</strong><small>${escFicha(j.sorpresa.detalle)}</small>
           </button>
-        </div>` : ''}
+        </div>`)(textosJuego(temporada.id, maxSel)) : ''}
         <div style="margin-top:10px; margin-bottom:8px; font-size:11px; font-weight:600; color:var(--gold); text-transform:uppercase; letter-spacing:1px; display:flex; justify-content:space-between;">
           <span id="custom-pkg-titulo">Arma tu paquete (Elige ${maxSel}):</span>
           <span id="custom-pkg-count">0 / ${maxSel}</span>
@@ -1772,8 +1804,8 @@ window.openModal = (id, pushHash = false) => {
         <div class="sorpresa-caja">
           <i class="bi bi-question-diamond-fill" aria-hidden="true"></i>
           <div>
-            <strong>Perfume sorpresa de nuestro caldero</strong>
-            <span>${opciones ? `Sale de entre ${opciones} perfume${opciones === 1 ? '' : 's'} que tenemos hoy. Fito lo elige al preparar tu pedido.` : 'Por ahora el caldero está vacío.'}</span>
+            <strong>${escFicha(datosTemporada(p.temporada || (temporada && temporada.id)).caja.titulo)}</strong>
+            <span>${opciones ? `Sale de entre ${opciones} perfume${opciones === 1 ? '' : 's'} que tenemos hoy. Fito lo elige al preparar tu pedido.` : escFicha(datosTemporada(p.temporada || (temporada && temporada.id)).caja.vacia)}</span>
             ${+p.precioExtra > 0 ? `<span class="sorpresa-extra">En 3 ml queda en $${+p.precioExtra} si la llevas con otro paquete de temporada.</span>` : ''}
           </div>
         </div>`;

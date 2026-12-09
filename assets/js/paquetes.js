@@ -9,6 +9,11 @@ import { auth } from './firebase-config.js';
 import '../../admin/auth-guard.js';
 import { imgThumb } from './cloudinary.js';
 import { matchSearch } from './search-engine.js';
+import { TEMPORADAS, datosTemporada } from './temporada.js?v=3';
+
+// Las temporadas que se pueden asignar a un paquete (Ajustes → Temporada enciende una).
+document.getElementById('p-temporada')?.insertAdjacentHTML('beforeend',
+  Object.values(TEMPORADAS).map(t => `<option value="${t.id}">${t.nombre}</option>`).join(''));
 
 const CLOUDINARY_CLOUD  = 'dxo761td7';
 const CLOUDINARY_PRESET = 'FITOSCENTS-DECANTS';
@@ -130,7 +135,7 @@ function renderTable() {
           <strong>${esc(p.nombre)}</strong>
           <span class="pkg-sub">${tipo}</span>
           ${estado}
-          ${p.temporada === 'halloween' ? '<span class="badge badge-temporada"><i class="bi bi-moon-stars-fill"></i> Halloween</span>' : ''}
+          ${p.temporada ? `<span class="badge badge-temporada"><i class="bi ${datosTemporada(p.temporada).icono}"></i> ${datosTemporada(p.temporada).nombre}</span>` : ''}
           ${p.esSorpresa ? '<span class="badge badge-sorpresa"><i class="bi bi-question-diamond-fill"></i> Sorpresa</span>' : ''}
         </div>
         <div class="pkg-acc">
@@ -199,7 +204,7 @@ function limpiarFormulario() {
   document.getElementById('p-cat').value = '';
   document.getElementById('p-desc').value = '';
   document.getElementById('p-activo').checked = true;
-  document.getElementById('p-temporada').checked = false;
+  document.getElementById('p-temporada').value = '';
   document.getElementById('p-sorpresa').checked = false;
   document.getElementById('p-precio-extra').value = '';
   window.toggleSorpresa();
@@ -258,7 +263,7 @@ window.edit = (id) => {
   document.getElementById('p-cat').value = p.categoria || '';
   document.getElementById('p-desc').value = p.descripcion || '';
   document.getElementById('p-activo').checked = p.activo !== false;
-  document.getElementById('p-temporada').checked = p.temporada === 'halloween';
+  document.getElementById('p-temporada').value = TEMPORADAS[p.temporada] ? p.temporada : '';
   document.getElementById('p-sorpresa').checked = p.esSorpresa === true;
   document.getElementById('p-precio-extra').value = p.precioExtra || '';
   window.toggleSorpresa();
@@ -471,8 +476,8 @@ window.save = async () => {
     };
 
     // De temporada: se marca, o se borra el campo al desmarcar (un paquete nuevo sin marcar ni lo lleva).
-    const deTemporada = document.getElementById('p-temporada').checked;
-    if (deTemporada) data.temporada = 'halloween';
+    const deTemporada = document.getElementById('p-temporada').value;
+    if (deTemporada) data.temporada = deTemporada;
     else if (id) data.temporada = deleteField();
 
     // Sorpresa: el cliente no elige; precioExtra = 3 ml junto con otro paquete de la temporada.
