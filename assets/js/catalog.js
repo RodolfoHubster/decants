@@ -6,7 +6,8 @@ import { addItem, decrementItem, removeItem, clearCart as pureCleart,
   from './cart.js?v=6';
 import { perfumeURL, perfumeFullURL, getSlugFromHash, findBySlug, rutaProducto, slugDeBusqueda } from './slug.js?v=2';
 import { similares } from './similares.js';
-import { opcionesPro, sufijoPro, etiquetaTalla, COLORES_PRO } from './pro.js';
+import { opcionesPro, sufijoPro, etiquetaTalla, COLORES_PRO } from './pro.js?v=2';
+import { disponibilidadDe, tallaEncendida, coloresDe, colorParaTalla, coloresConAlguno } from './disponibilidad.js';
 import { correoValido, suscripcion } from './newsletter.js';
 import { imgCard, imgModal, imgCart, imgOg, imgThumb } from './cloudinary.js';
 import { heroStats, pickShowcase, construirColecciones, barajar } from './hero.js';
@@ -51,7 +52,7 @@ import { parsearFicha } from './ficha.js';
 import { significadoNota } from './notas-olfativas.js';
 import { resolverInspirado } from './inspirado.js?v=2';
 import { completoVisible, resumenCompleto, mensajeBuscaCompleto } from './completo-decant.js';
-import { opcionesRapidas, precioDesde, eleccionCompleta, itemRapido } from './compra-rapida.js?v=2';
+import { opcionesRapidas, precioDesde, eleccionCompleta, itemRapido } from './compra-rapida.js?v=3';
 import { CLAVE_DUENO, CLAVE_ULTIMO_DIA, diaLocal, debeContar } from './visitas.js';
 import { temporadaVigente, temporadaSimulada, paquetesDeTemporada, seleccionRequerida, ofreceTrucoOTrato, varianteModal, progresoScroll } from './temporada.js?v=2';
 
@@ -149,11 +150,14 @@ window.undoDelete = () => {
 };
 
 // ── Helpers ───────────────────────────────────────────────
-// Con los 2 ml apagados (Costos) esa talla no se ofrece: ni en la tarjeta ni en el "desde".
-const sin2ml = (p, k) => !(window.disable2ml && p.tipo !== 'paquete' && String(k) === '2');
+// Tamaños apagados (Ajustes → Disponibilidad: se acabaron esos envases) no se
+// ofrecen: ni en la tarjeta ni en el "desde"; en la ficha salen "Agotado".
+let disp = disponibilidadDe({});
+const tallaALaVenta = (p, k) => p.tipo === 'paquete' || tallaEncendida(disp, k);
+const hayColorPro = t => coloresDe(disp, t).length > 0;
 
 function minPrecio(p) {
-  const vals = Object.entries(p.precios || {}).filter(([k]) => sin2ml(p, k)).map(([, v]) => Number(v)).filter(v => v > 0);
+  const vals = Object.entries(p.precios || {}).filter(([k]) => tallaALaVenta(p, k)).map(([, v]) => Number(v)).filter(v => v > 0);
   if (vals.length) return Math.min(...vals);
   return Number(p.precio) || 9999;
 }
@@ -585,7 +589,11 @@ async function traerDeFirestore() {
   famData.sort((a, b) => (a.orden ?? 999) - (b.orden ?? 999) || a.nombre.localeCompare(b.nombre));
   famData = famData.filter(f => famUsadas.has(f.nombre));
 
-  return { all: items, disable2ml, famData, temporadaConfig: tienda.temporada || null, proExtra: Number(tienda.reforzadaVenta) || 0 };
+  return {
+    all: items, disable2ml, famData, temporadaConfig: tienda.temporada || null, proExtra: Number(tienda.reforzadaVenta) || 0,
+    tallasApagadas: Array.isArray(tienda.tallasApagadas) ? tienda.tallasApagadas : [],
+    proApagados: tienda.proApagados || {},
+  };
 }
 
 /** Pantalla de error con reintento: antes los esqueletos giraban sin fin. */
@@ -660,6 +668,7 @@ async function load() {
     all = [...productosEstres(all), ...all];
   }
   window.disable2ml = datos.disable2ml;
+  disp = disponibilidadDe({ disable2ml: datos.disable2ml, tallasApagadas: datos.tallasApagadas, proApagados: datos.proApagados });
   window.proExtra = Number(datos.proExtra) || 0;
   iconosFamilia = Object.fromEntries((datos.famData || []).map(f => [f.nombre, f.emoji || '']));
 
@@ -944,7 +953,7 @@ function cardHTML(p) {
   let pills = '';
   let savingsTag = '';
   const pr = p.precios || (p.ml && p.precio ? { [p.ml]: p.precio } : {});
-  const sizes = Object.entries(pr).filter(([k, v]) => +v > 0 && sin2ml(p, k)).sort((a, b) => +a[0] - +b[0]);
+  const sizes = Object.entries(pr).filter(([k, v]) => +v > 0 && tallaALaVenta(p, k)).sort((a, b) => +a[0] - +b[0]);
 
   if (p.tipo === 'paquete') {
     if (sizes.length > 0) {
@@ -1249,7 +1258,7 @@ function mostrarProducto() {
   const ex = document.getElementById('pro-sheet-extra');
   if (ex) ex.textContent = `+$${window.proExtra || 0}`;
   const cs = document.getElementById('pro-sheet-colores');
-  if (cs) cs.innerHTML = COLORES_PRO.map(c => `<span class="pro-chip"><i style="--c:${c.hex}"></i>${c.nombre}</span>`).join('');
+  if (cs) cs.innerHTML = coloresConAlguno(disp).map(c => `<span class="pro-chip"><i style="--c:${c.hex}"></i>${c.nombre}</span>`).join('');
 }
 
 // En escritorio la pirámide, duración y estela van en una franja a todo lo
@@ -1814,14 +1823,15 @@ window.openModal = (id, pushHash = false) => {
   } else {
     pillsHTML = sizes.length
       ? sizes.map(([k, v]) => {
-          const isSizeAgotado = isAgotado || (window.disable2ml && k === '2');
+          const apagada = !tallaEncendida(disp, k);
+          const isSizeAgotado = isAgotado || apagada;
           // Nunca se muestra el precio por ml: invita a compararlo con la
           // botella completa (que sale a un tercio) y ahí el decant siempre
           // pierde. El empujón a la talla grande se da en positivo, con el
           // ahorro frente a comprar varias chicas.
           const ahorro = ahorroPorTalla(sizes, k, v);
           let label = `${k}ml — $${v}`;
-          if (window.disable2ml && k === '2' && !isAgotado) label += ' (Agotado)';
+          if (apagada && !isAgotado) label += ' (Agotado)';
           else if (ahorro > 0) label += `<span class="pill-ahorro">Ahorras $${ahorro}</span>`;
 
           return `<button class="mpill" data-size="${k}" data-price="${v}" ${isSizeAgotado ? 'disabled style="text-decoration:line-through; opacity:0.5; cursor:not-allowed;"' : 'onclick="selPill(this)"'}>${label}</button>`;
@@ -1829,7 +1839,7 @@ window.openModal = (id, pushHash = false) => {
       : '<span style="font-size:13px;color:#555">Sin presentaciones disponibles.</span>';
   }
   // PRO (decant reforzado): 5 y 10 ml a +$extra; el cliente elige el color.
-  const pros = (p.tipo === 'paquete' || p.tipo === 'accesorio' || isAgotado) ? [] : opcionesPro(pr, window.proExtra);
+  const pros = (p.tipo === 'paquete' || p.tipo === 'accesorio' || isAgotado) ? [] : opcionesPro(pr, window.proExtra, hayColorPro);
   if (pros.length) {
     pillsHTML += pros.map(o => `<button class="mpill mpill-pro" data-size="${o.talla}" data-price="${o.precio}" data-pro="1" onclick="selPill(this)">${o.talla}ml <b class="pro-tag">PRO</b> — $${o.precio}</button>`).join('');
   }
@@ -2200,9 +2210,12 @@ function actualizarPanelPro() {
   const esPro = !!(sel && sel.dataset.pro);
   panel.hidden = !esPro;
   if (!esPro) return;
-  panel.innerHTML = `<div class="pro-colores-titulo">Color de tu PRO: <strong>${(COLORES_PRO.find(c => c.id === window.colorPro) || COLORES_PRO[0]).nombre}</strong></div>
+  // Solo los colores que hay en ese tamaño; si el elegido se acabó, el primero que haya.
+  const colores = coloresDe(disp, sel.dataset.size);
+  window.colorPro = colorParaTalla(disp, sel.dataset.size, window.colorPro);
+  panel.innerHTML = `<div class="pro-colores-titulo">Color de tu PRO: <strong>${(colores.find(c => c.id === window.colorPro) || colores[0] || { nombre: '' }).nombre}</strong></div>
     <div class="pro-colores-lista" role="radiogroup" aria-label="Color del PRO">
-      ${COLORES_PRO.map(c => `<button type="button" class="pro-color${c.id === window.colorPro ? ' sel' : ''}" role="radio" aria-checked="${c.id === window.colorPro}" aria-label="${c.nombre}" title="${c.nombre}" style="--c:${c.hex}" onclick="elegirColorPro('${c.id}')"></button>`).join('')}
+      ${colores.map(c => `<button type="button" class="pro-color${c.id === window.colorPro ? ' sel' : ''}" role="radio" aria-checked="${c.id === window.colorPro}" aria-label="${c.nombre}" title="${c.nombre}" style="--c:${c.hex}" onclick="elegirColorPro('${c.id}')"></button>`).join('')}
     </div>`;
 }
 
@@ -2350,7 +2363,7 @@ const elegidos = new Map();   // id → { opId, color }
 let pop = null, popCard = null;
 
 function rapidas(p) {
-  return opcionesRapidas(p, { permitida: k => sin2ml(p, k), agotado: agotadoEnTienda(p), proExtra: window.proExtra });
+  return opcionesRapidas(p, { permitida: k => tallaALaVenta(p, k), agotado: agotadoEnTienda(p), proExtra: window.proExtra, hayColor: hayColorPro });
 }
 
 /** Lo elegido en la tarjeta, completo (el PRO con color), o null. Con una sola opción, esa. */
@@ -2402,6 +2415,9 @@ function abrirElige(card, p) {
       <b class="ep-precio">$${o.price}</b></button>`;
   const normales = ops.filter(o => !o.pro), pros = ops.filter(o => o.pro);
   const proElegido = pros.some(o => o.id === e.opId);
+  // Los colores del tamaño PRO elegido (cambian si cambias de 5 a 10 ml).
+  const swatches = (talla, sel) => coloresDe(disp, talla).map(c => `<button type="button" class="ep-color${sel === c.id ? ' sel' : ''}" data-color="${c.id}" style="--c:${c.hex}" title="${c.nombre}" aria-label="${c.nombre}"></button>`).join('');
+  const tallaPro = (pros.find(o => o.id === e.opId) || pros[0] || {}).size;
   pop = document.createElement('div');
   pop.className = 'elige-pop';
   pop.setAttribute('role', 'listbox');
@@ -2411,7 +2427,7 @@ function abrirElige(card, p) {
     ${pros.length ? `<div class="ep-sep"><b class="pro-tag">PRO</b> Envase reforzado de aluminio, ideal para viaje</div>
       ${pros.map(fila).join('')}
       <div class="ep-colores"${proElegido ? '' : ' hidden'}><span>Elige el color</span>
-        <div class="ep-swatches">${COLORES_PRO.map(c => `<button type="button" class="ep-color${e.color === c.id ? ' sel' : ''}" data-color="${c.id}" style="--c:${c.hex}" title="${c.nombre}" aria-label="${c.nombre}"></button>`).join('')}</div></div>` : ''}`;
+        <div class="ep-swatches">${swatches(tallaPro, e.color)}</div></div>` : ''}`;
   document.body.appendChild(pop);
   popCard = card;
   card.querySelector('.card-elige')?.setAttribute('aria-expanded', 'true');
@@ -2426,10 +2442,13 @@ function abrirElige(card, p) {
       const op = ops.find(o => o.id === opEl.dataset.op);
       if (!op) return;
       const previo = elegidos.get(p.id);
-      elegidos.set(p.id, { opId: op.id, color: op.pro ? (previo && previo.color) || null : null });
+      // El color de antes se queda solo si también hay en este tamaño.
+      const colorPrevio = op.pro && previo && previo.color && coloresDe(disp, op.size).some(c => c.id === previo.color) ? previo.color : null;
+      elegidos.set(p.id, { opId: op.id, color: colorPrevio });
       if (!op.pro) { cerrarElige(); refrescarTarjeta(card, p); return; }
       // PRO: falta el color; el menú se queda abierto con los colores.
       pop.querySelectorAll('.ep-op').forEach(b => { b.classList.toggle('sel', b === opEl); b.setAttribute('aria-selected', b === opEl); });
+      pop.querySelector('.ep-swatches').innerHTML = swatches(op.size, colorPrevio);
       pop.querySelector('.ep-colores').hidden = false;
       refrescarTarjeta(card, p);
       colocarElige();
@@ -2729,7 +2748,7 @@ window.sendCartWA = () => {
 function precioActualDeTalla(p, size) {
   const pr = p.precios || (p.ml && p.precio ? { [p.ml]: p.precio } : {});
   const k = String(size).replace(/^Paquete\s+/, '');
-  if (p.tipo !== 'paquete' && window.disable2ml && k === '2') return 0;
+  if (p.tipo !== 'paquete' && !tallaEncendida(disp, k)) return 0;
   return +pr[k] || 0;
 }
 
