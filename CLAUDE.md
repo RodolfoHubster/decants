@@ -36,7 +36,7 @@ assets/img/marcas/<slug>.png                    ← logos oficiales de las marca
 
 ### Módulos puros (sin DOM, los que cubren los tests)
 
-`lotes.js` (a qué botella va cada venta; `ventasEnBotellaVieja` + `aplicarMovimientos` = "Revisar botellas" de Estadísticas, para botellas registradas tarde; `alAgregarBotella`: botella nueva → disponible) · `clientes-util.js` · `stock.js` · `precios.js` · `catalogo-cache.js` ·
+`lotes.js` (a qué botella va cada venta; `aplicarMovimientos` guarda lo que corrige "Revisar botellas"; `alAgregarBotella`: botella nueva → disponible) · `analisis-botellas.js` ("Revisar botellas" de Estadísticas a fondo: recorre las ventas de cada perfume en orden de fecha; corrige ventas en una botella comprada después, ventas que siguieron en una botella vieja, botellas que se pasan de sus ml o siguen después del Resto —lo que sobra va a la siguiente y propone su fecha real—, y avisa si falta registrar una botella; muestra la línea de tiempo por botella) · `clientes-util.js` · `stock.js` · `precios.js` · `catalogo-cache.js` ·
 `imagenes.js` · `hero.js` · `cart.js` · `slug.js` ·
 `search-engine.js` (búsqueda con acrónimos, sin espacios y con error de dedo solo si empieza con la misma letra; 1–2 letras solo al inicio de palabra; `puntajeBusqueda` ordena por coincidencia: nombre > marca > original del dupe, y la usan Perfumes y la tienda en "relevancia") ·
 `alertas.js` (dashboard: resumen y recordatorios) · `pos-cliente.js` (atribución en la canasta) · `registro-dia.js` (canasta del día / editar día: tickets por cliente, `totalPorTicket`, botella sellada, mover al día) ·

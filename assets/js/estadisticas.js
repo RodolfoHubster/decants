@@ -6,7 +6,8 @@ import { contextoRentabilidad, resumenGanancia, clientesAtendidos, rentabilidadP
 import { sumarVisitas } from './visitas.js';
 import { piezasFueraDeBotella, costoProbadores } from './puntos-externos.js';
 import { estadoStockAuto, siguienteEstado, estadoDesfasado, esBajada } from './estado-stock.js?v=3';
-import { ventasEnBotellaVieja, aplicarMovimientos } from './lotes.js?v=3';
+import { aplicarMovimientos } from './lotes.js?v=3';
+import { analizarBotellas, hayHallazgos, lotesConFechas } from './analisis-botellas.js';
 import { mermaGeneral, mermaPara, usadoConMerma } from './merma.js';
 
 /**
@@ -965,50 +966,43 @@ const fechaLote = (p, id) => {
 
 window.revisarBotellas = () => {
   const consignados = piezasFueraDeBotella(puntos);
-  const mover = [];
+  const hallazgos = [];
+  let revisados = 0;
   perfumes.forEach(p => {
     if (p.archivado === true) return;
-    const movs = ventasEnBotellaVieja(p, ventas);
-    if (movs.length) mover.push({ p, movs });
+    const a = analizarBotellas(p, ventas);
+    if (!a) return;
+    revisados++;
+    if (hayHallazgos(a)) hallazgos.push({ p, a });
   });
-  // Los estados se calculan como quedarían ya con las ventas en su botella.
-  const { ventas: corregidas } = aplicarMovimientos(ventas, mover.flatMap(x => x.movs));
+  // Los estados se calculan como quedarían ya corregidos (ventas en su botella y botella en uso).
+  const { ventas: corregidas } = aplicarMovimientos(ventas, hallazgos.flatMap(x => x.a.movimientos));
+  const activaDe = new Map(hallazgos.filter(x => x.a.activa).map(x => [x.p.id, x.a.activa.a]));
   const mermaDe = calculadoraMerma(consignados);
-  const estados = perfumes.map(p => ({ p, d: estadoDesfasado(p, corregidas, consignados, { merma: mermaDe(p).merma }) })).filter(x => x.d);
-  revision = { mover, estados };
+  const estados = perfumes.map(p => {
+    const q = activaDe.has(p.id) ? { ...p, loteActivo: activaDe.get(p.id) } : p;
+    return { p, d: estadoDesfasado(q, corregidas, consignados, { merma: mermaDe(p).merma }) };
+  }).filter(x => x.d);
+  revision = { hallazgos, estados };
 
   const cuerpo = document.getElementById('revision-cuerpo');
   const btn = document.getElementById('btn-aplicar-revision');
-  if (!mover.length && !estados.length) {
-    cuerpo.innerHTML = `<div class="rev-ok"><i class="bi bi-check-circle"></i>Todo cuadra: ninguna venta está en una botella que ya no usabas y los estados coinciden con lo que queda.</div>`;
+  const corregibles = hallazgos.filter(x => x.a.movimientos.length || x.a.fechas.length || x.a.activa);
+  const resumen = `<p class="rev-resumen">Revisé <b>${revisados}</b> perfumes con botella registrada y todas sus ventas, una por una y en orden de fecha.</p>`;
+  if (!hallazgos.length && !estados.length) {
+    cuerpo.innerHTML = resumen + `<div class="rev-ok"><i class="bi bi-check-circle"></i>Todo cuadra: cada venta está en la botella que tenías ese día, ninguna botella se pasa de sus ml y los estados coinciden con lo que queda.</div>`;
     btn.hidden = true;
   } else {
-    btn.hidden = false;
-    let html = '';
-    if (mover.length) {
-      html += `<div class="rev-titulo"><i class="bi bi-arrow-left-right"></i> Ventas en una botella que ya no usabas</div>
-        <p class="rev-ayuda">Pasa cuando abres una botella nueva y la registras después: mientras tanto todo se anotó en la anterior. Las ventas desde el día de la botella en uso se pasan a ella. Los "Resto de botella" no se mueven.</p>`;
-      html += mover.map(({ p, movs }) => {
-        const a = movs[0].a;
-        const de = [...new Set(movs.map(m => m.de))].map(id => nombreBotella(p, id)).join(' y ');
-        const fechas = movs.map(m => m.fecha);
-        const antes = consumoPorBotella(p, ventas, consignados).botellas;
-        const despues = consumoPorBotella(p, corregidas, consignados).botellas;
-        const ids = new Set([...movs.map(m => m.de), a]);
-        const ml = antes.filter(b => ids.has(b.id)).map(b => {
-          const d = despues.find(x => x.id === b.id);
-          return `<span>${escR(nombreBotella(p, b.id))}: quedan ${Math.round(b.restante)} → <b>${Math.round(d ? d.restante : b.restante)}</b> de ${Math.round(b.tamano)} ml</span>`;
-        }).join(' · ');
-        return `<label class="rev-item"><input type="checkbox" data-mover="${escR(p.id)}" checked>
-          <div><b>${escR(p.nombre)}</b><small>${escR(p.marca || '')}</small>
-            <div class="rev-txt">${movs.length} ${movs.length === 1 ? 'venta' : 'ventas'} del ${fechaR(Math.min(...fechas))} al ${fechaR(Math.max(...fechas))} ${movs.length === 1 ? 'está' : 'están'} en la ${escR(de)}, pero desde el ${fechaR(fechaLote(p, a))} usas la <b>${escR(nombreBotella(p, a))}</b>.</div>
-            <div class="rev-ml">${ml}</div>
-          </div></label>`;
-      }).join('');
+    btn.hidden = !corregibles.length && !estados.length;
+    let html = resumen;
+    if (hallazgos.length) {
+      html += `<div class="rev-titulo"><i class="bi bi-calendar2-range"></i> Ventas y botellas que no cuadran por fecha o por ml</div>
+        <p class="rev-ayuda">Cada venta debe salir de la botella que tenías ese día, y una botella no da más de sus ml. Los "Resto de botella" no se mueven.</p>`;
+      html += hallazgos.map(({ p, a }) => tarjetaRevision(p, a)).join('');
     }
     if (estados.length) {
       html += `<div class="rev-titulo"><i class="bi bi-droplet-half"></i> Estado que no cuadra con lo que queda</div>
-        <p class="rev-ayuda">Lo que dice la tabla de botellas (ventas, paquetes, puntos externos y tus ajustes de líquido). Los que se volverían a ofrecer vienen sin marcar: si faltan ventas por registrar, la cuenta da de más.</p>`;
+        <p class="rev-ayuda">Lo que dice la tabla de botellas (ventas, paquetes, puntos externos y tus ajustes de líquido), ya con lo de arriba corregido. Los que se volverían a ofrecer vienen sin marcar: si faltan ventas por registrar, la cuenta da de más.</p>`;
       html += estados.map(({ p, d }) => {
         const baja = esBajada(d.actual, d.sugerido);
         return `<label class="rev-item"><input type="checkbox" data-estado="${escR(p.id)}" ${baja ? '' : 'checked'}>
@@ -1024,6 +1018,53 @@ window.revisarBotellas = () => {
   document.getElementById('modal-revision').classList.add('open');
 };
 
+const MOTIVO = {
+  fecha: 'tenían fecha de antes de comprar esa botella',
+  vieja: 'ya usabas una botella más nueva',
+  capacidad: 'la botella ya no daba más (se pasaba de sus ml o ya le vendiste el Resto)',
+};
+const rangoR = fs => {
+  const a = Math.min(...fs), b = Math.max(...fs);
+  return fechaR(a) === fechaR(b) ? `del ${fechaR(a)}` : `del ${fechaR(a)} al ${fechaR(b)}`;
+};
+
+/** Un perfume: su línea de tiempo por botella y lo que cambiaría. */
+function tarjetaRevision(p, a) {
+  const nombre = id => nombreBotella(p, id);
+  const filas = a.botellas.map(b => {
+    const cambia = Math.round(b.antes) !== Math.round(b.despues);
+    const ml = cambia ? `${Math.round(b.antes)} → <b>${Math.round(b.despues)}</b>` : `<b>${Math.round(b.despues)}</b>`;
+    const marca = b.pasada ? '<span class="rev-pill agotado">Se pasa</span>' : b.cerrada ? '<span class="rev-pill normal">Cerrada con Resto</span>' : '';
+    const uso = b.primera ? `${fechaR(b.primera)} – ${fechaR(b.ultima)}` : 'sin ventas';
+    return `<div class="rev-tl-fila${b.id === (a.activa ? a.activa.a : p.loteActivo) ? ' activa' : ''}">
+      <span><b>#${b.n}</b> · comprada ${fechaR(b.fecha)} · ${Math.round(b.tamano)} ml</span>
+      <span>${ml} ml vendidos ${marca}</span>
+      <span class="rev-tl-uso">${uso}</span></div>`;
+  }).join('');
+  const cambios = [];
+  const grupos = new Map();
+  a.movimientos.forEach(m => {
+    const k = `${m.motivo}|${m.de}|${m.a}`;
+    if (!grupos.has(k)) grupos.set(k, []);
+    grupos.get(k).push(m);
+  });
+  grupos.forEach(ms => {
+    const m = ms[0];
+    const ml = ms.reduce((t, x) => t + x.ml, 0);
+    cambios.push(`<li><b>${ms.length} ${ms.length === 1 ? 'venta' : 'ventas'}</b> (${Math.round(ml)} ml) ${rangoR(ms.map(x => x.fecha))} pasan de la ${escR(nombre(m.de))} a la <b>${escR(nombre(m.a))}</b>: ${MOTIVO[m.motivo]}.</li>`);
+  });
+  a.fechas.forEach(f => cambios.push(`<li>La <b>${escR(nombre(f.loteId))}</b> cambia su fecha del ${fechaR(f.de)} al <b>${fechaR(f.a)}</b>: ese día empezó a venderse.</li>`));
+  if (a.activa) cambios.push(`<li>La botella en uso pasa a ser la <b>${escR(nombre(a.activa.a))}</b> (lo último que vendiste salió de ella).</li>`);
+  const avisos = a.avisos.map(x => `<div class="rev-ojo"><i class="bi bi-exclamation-triangle"></i> Vendiste unos <b>${Math.round(x.ml)} ml</b> más de lo que tenían tus botellas (${rangoR([x.desde, x.hasta])}). ¿Te falta registrar una botella o hay ventas de más?</div>`).join('');
+  const corrige = cambios.length > 0;
+  return `<label class="rev-item${corrige ? '' : ' solo-aviso'}">${corrige ? `<input type="checkbox" data-mover="${escR(p.id)}" checked>` : '<i class="bi bi-info-circle rev-info"></i>'}
+    <div><b>${escR(p.nombre)}</b><small>${escR(p.marca || '')}</small>
+      <div class="rev-tl">${filas}</div>
+      ${corrige ? `<ul class="rev-cambios">${cambios.join('')}</ul>` : ''}
+      ${avisos}
+    </div></label>`;
+}
+
 window.cerrarRevision = () => document.getElementById('modal-revision').classList.remove('open');
 
 window.aplicarRevision = async () => {
@@ -1038,8 +1079,9 @@ window.aplicarRevision = async () => {
   btn.disabled = true;
   btn.innerHTML = '<i class="bi bi-hourglass-split"></i> Guardando…';
   try {
+    const elegidos = revision.hallazgos.filter(x => pidsMover.has(x.p.id));
     // 1) Ventas a su botella (de 400 en 400: el límite de Firestore es 500 por lote).
-    const movs = revision.mover.filter(x => pidsMover.has(x.p.id)).flatMap(x => x.movs);
+    const movs = elegidos.flatMap(x => x.a.movimientos);
     const { ventas: corregidas, cambios } = aplicarMovimientos(ventas, movs);
     const entradas = [...cambios];
     for (let i = 0; i < entradas.length; i += 400) {
@@ -1049,6 +1091,18 @@ window.aplicarRevision = async () => {
     }
     // En memoria (las filtradas comparten los mismos objetos).
     corregidas.forEach((v, i) => { if (v !== ventas[i]) Object.assign(ventas[i], v); });
+
+    // 1b) Fechas de botella y botella en uso.
+    let botellasCambiadas = 0;
+    for (const { p, a } of elegidos) {
+      const datos = {};
+      if (a.fechas.length) datos.lotes = lotesConFechas(p.lotes, a.fechas);
+      if (a.activa) datos.loteActivo = a.activa.a;
+      if (!Object.keys(datos).length) continue;
+      await updateDoc(doc(db, 'perfumes', p.id), datos);
+      Object.assign(p, datos);
+      botellasCambiadas++;
+    }
 
     // 2) Estados palomeados, con la cuenta ya corregida.
     const consignados = piezasFueraDeBotella(puntos);
@@ -1066,6 +1120,7 @@ window.aplicarRevision = async () => {
     window.cerrarRevision();
     const partes = [];
     if (cambios.size) partes.push(`${movs.length} ${movs.length === 1 ? 'venta pasada' : 'ventas pasadas'} a su botella`);
+    if (botellasCambiadas) partes.push(`${botellasCambiadas} ${botellasCambiadas === 1 ? 'perfume' : 'perfumes'} con fecha o botella en uso al día`);
     if (estadosCambiados) partes.push(`${estadosCambiados} ${estadosCambiados === 1 ? 'estado corregido' : 'estados corregidos'}`);
     toast(partes.length ? `Listo: ${partes.join(' y ')}.` : 'No había nada que cambiar.', 'success', 5000);
     window.renderTable();

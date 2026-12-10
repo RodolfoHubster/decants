@@ -148,6 +148,17 @@
       #f-search { width:100% !important; }
     }
     /* Revisar botellas */
+    .rev-resumen { font-size:13px; color:var(--text-muted); margin:0 0 12px; }
+    .rev-tl { margin:8px 0 6px; border:1px solid var(--border); border-radius:8px; overflow:hidden; }
+    .rev-tl-fila { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) minmax(0,1fr); gap:8px; padding:6px 10px; font-size:12px; align-items:center; }
+    .rev-tl-fila + .rev-tl-fila { border-top:1px solid var(--border); }
+    .rev-tl-fila.activa { background:var(--accent-soft); }
+    .rev-tl-uso { color:var(--text-muted); }
+    .rev-cambios { margin:6px 0 0; padding-left:18px; font-size:12.5px; line-height:1.5; }
+    .rev-cambios li + li { margin-top:3px; }
+    .rev-item.solo-aviso { cursor:default; }
+    .rev-info { color:var(--warning, #e0a040); font-size:16px; margin-top:2px; }
+    @media (max-width:560px) { .rev-tl-fila { grid-template-columns:1fr; gap:2px; } }
     .rev-ayuda { font-size:13px; color:var(--text-muted); line-height:1.55; margin:0 0 14px; }
     .rev-titulo { font-size:13px; font-weight:600; margin:16px 0 8px; display:flex; align-items:center; gap:6px; }
     .rev-titulo i { color:var(--accent); }
@@ -434,6 +445,6 @@
   </div>
 </div>
 
-<script type="module" src="../assets/js/estadisticas.js?v=3.1"></script>
+<script type="module" src="../assets/js/estadisticas.js?v=3.2"></script>
 </body>
 </html>
