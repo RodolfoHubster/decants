@@ -15,6 +15,8 @@ import { ATAJOS, FILTROS_VACIOS, filtrarPerfumes, contarAtajos, cuantosActivos, 
 import { textoPrecios } from './compartir-perfume.js?v=3';
 import { vistaPerfumes } from './esqueleto.js?v=2';
 import { alAgregarBotella } from './lotes.js?v=3';
+import { csvDePrecios } from './importar-precios.js';
+import { elegirArchivo } from './importar-precios-panel.js';
 
 const CLOUDINARY_CLOUD  = 'dxo761td7';
 const CLOUDINARY_PRESET = 'FITOSCENTS-DECANTS';
@@ -1602,31 +1604,8 @@ window.exportPrices = () => {
     return;
   }
   
-  let mainPerfumes = perfumes.filter(p => p.archivado !== true);
-  let archPerfumes = perfumes.filter(p => p.archivado === true);
-  
-  let csv = 'Nombre,Marca,Familia,Categoria,Genero,2ml,3ml,5ml,10ml\n';
-  
-  const escapeCsv = (str) => {
-    if (!str) return '""';
-    return '"' + str.replace(/"/g, '""') + '"';
-  };
-
-  mainPerfumes.forEach(p => {
-    const pr = p.precios || {};
-    const p2 = pr['2'] || '';
-    const p3 = pr['3'] || '';
-    const p5 = pr['5'] || '';
-    const p10 = pr['10'] || '';
-    csv += `${escapeCsv(p.nombre)},${escapeCsv(p.marca)},${escapeCsv(p.familia)},${escapeCsv(p.categoria)},${escapeCsv(p.genero)},${p2},${p3},${p5},${p10}\n`;
-  });
-  
-  if (archPerfumes.length > 0) {
-    csv += '\n--- PERFUMES ARCHIVADOS (NO EN EXHIBICIÓN) ---\n';
-    archPerfumes.forEach(p => {
-      csv += `${escapeCsv(p.nombre)},${escapeCsv(p.marca)},,,,,\n`;
-    });
-  }
+  // Con el 30 ml; se puede volver a subir con "Importar precios".
+  const csv = csvDePrecios(perfumes);
 
   const blob = new Blob(["\ufeff", csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
@@ -1638,6 +1617,9 @@ window.exportPrices = () => {
   document.body.removeChild(a);
   toast('Lista exportada con éxito', 'success');
 };
+
+// Importar precios desde el Excel (o el CSV de "Exportar Lista"): vista previa y guarda lo marcado.
+window.importarPrecios = () => elegirArchivo({ perfumes: () => perfumes, alGuardar: () => window.renderTable() });
 
 onAuthStateChanged(auth, user => {
   if (user) loadAll();

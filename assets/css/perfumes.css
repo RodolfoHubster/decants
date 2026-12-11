@@ -222,3 +222,37 @@ td.col-clicks {
 /* 5 tamaños (2, 3, 5, 10 y 30 ml) */
 .precios-grid.precios-5 { grid-template-columns: repeat(5, 1fr); }
 @media (max-width: 640px) { .precios-grid.precios-5 { grid-template-columns: repeat(3, 1fr); } }
+
+/* ── Importar precios ─────────────────────────────────────────── */
+.imp-caja { max-width:760px; width:100%; }
+.imp-resumen { font-size:13.5px; margin:0 0 12px; color:var(--text-muted); }
+.imp-resumen b { color:var(--text); }
+.imp-ojo { color:var(--warning, #e0a040); }
+.imp-tallas { display:flex; flex-wrap:wrap; gap:8px; margin-bottom:12px; }
+.imp-talla { display:flex; align-items:center; gap:8px; padding:8px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg-card2); cursor:pointer; font-size:13px; }
+.imp-talla small { color:var(--text-muted); font-size:11.5px; }
+.imp-aviso { display:flex; gap:8px; align-items:flex-start; padding:10px 12px; border-radius:10px; background:var(--accent-soft); font-size:12.5px; line-height:1.45; margin-bottom:10px; }
+.imp-aviso.ojo { background:transparent; border:1px solid var(--danger); }
+.imp-aviso.ojo i { color:var(--danger); }
+.imp-ayuda { font-size:12px; color:var(--text-muted); margin:0 0 10px; }
+.imp-lista { max-height:min(48vh,520px); overflow:auto; border:1px solid var(--border); border-radius:10px; }
+.imp-fila { display:flex; gap:10px; align-items:flex-start; padding:10px 12px; cursor:pointer; font-size:13px; }
+.imp-fila + .imp-fila { border-top:1px solid var(--border); }
+.imp-fila small { color:var(--text-muted); }
+.imp-fila input { margin-top:3px; }
+.imp-fila.vacia { opacity:.45; }
+.imp-cambios { display:flex; flex-wrap:wrap; gap:6px; margin-top:6px; }
+.imp-c { font-size:12px; padding:2px 9px; border-radius:999px; border:1px solid var(--border); background:var(--bg-card); white-space:nowrap; }
+.imp-c s { color:var(--text-faint, var(--text-muted)); }
+.imp-c.sube b { color:var(--success, #22c55e); }
+.imp-c.baja b { color:var(--danger); }
+.imp-c.nuevo { border-color:var(--gold); }
+.imp-c.nuevo em { color:var(--gold); font-style:normal; font-weight:600; }
+.imp-c.raro { border-color:var(--danger); }
+.imp-c.raro i { color:var(--danger); }
+.imp-vacio { padding:24px; text-align:center; color:var(--text-muted); }
+.imp-faltan { margin-top:10px; font-size:12.5px; }
+.imp-faltan summary { cursor:pointer; color:var(--warning, #e0a040); }
+.imp-faltan ul { margin:6px 0 0; padding-left:18px; line-height:1.6; }
+#imp-cuerpo.sin-2 .imp-c[data-talla="2"], #imp-cuerpo.sin-3 .imp-c[data-talla="3"], #imp-cuerpo.sin-5 .imp-c[data-talla="5"],
+#imp-cuerpo.sin-10 .imp-c[data-talla="10"], #imp-cuerpo.sin-30 .imp-c[data-talla="30"] { display:none; }
