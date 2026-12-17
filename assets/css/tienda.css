@@ -851,10 +851,14 @@ body.filters-open { overflow:hidden; }
   font-size:13px; font-weight:500;
   opacity:0; pointer-events:none;
   transition:opacity .2s, transform .2s;
-  z-index:10000; white-space:nowrap;
-  max-width:calc(100vw - 32px); text-align:center;
+  z-index:10000;
+  /* Cabe en el celular: se parte en renglones en vez de salirse de la pantalla. */
+  width:max-content; max-width:calc(100vw - 32px); box-sizing:border-box;
+  white-space:normal; overflow-wrap:anywhere; text-wrap:balance;
+  text-align:center; line-height:1.35;
 }
 #toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+#toast .toast-extra { display:block; margin-top:2px; color:var(--gold); font-size:12px; font-weight:600; }
 
 /* ══ FAB WhatsApp ════════════════════════════════ */
 #wa-fab {
@@ -939,6 +943,24 @@ body.cart-open #wa-fab { opacity:0; pointer-events:none; }
   margin:10px auto 4px; flex-shrink:0; cursor:pointer;
 }
 @media(max-width:480px) { .cart-handle { display:block; } }
+
+/* ══ Bolsa en el celular: la lista de perfumes no se queda sin lugar ══
+   Con el descuento por cantidad (aviso + subtotal) la parte de abajo creció y
+   en celulares chicos la lista quedaba de un renglón. Todo más compacto. */
+@media(max-width:480px) {
+  .cart-header::before { display:none; }               /* ya está .cart-handle */
+  .cart-header { padding:6px 16px 10px !important; }
+  .cart-footer { padding:12px 16px !important; gap:8px !important; }
+  .cart-promo  { padding:8px 10px; border-radius:10px; }
+  .cp-txt      { font-size:12.5px; }
+  .cp-barra    { height:4px; margin-top:6px; }
+  .cart-sub-row { font-size:12.5px; padding:0; }
+  .cart-disclaimer { font-size:10.5px; line-height:1.35; }
+  .btn-cart-wa { padding:13px !important; }
+  .btn-cart-clear { border:none !important; padding:4px !important; font-size:12.5px !important; }
+  .cart-close-row { padding:0 16px 10px; }
+  .btn-cart-close-bottom { padding:10px; }
+}
 
 /* ══ Footer ═════════════════════════════════════ */
 footer {

@@ -2392,7 +2392,7 @@ window.addToCart = () => {
   const { cart: newCart, added, reason } = addItem(cart, item);
   if (!added) { if (reason === 'max_qty') showToast(`Máximo ${MAX_QTY} unidades por talla`); return; }
   cart = newCart; persistCart();
-  showToast(`✓ ${modalData.nombre} ${sel.dataset.size}ml agregado${pistaDescuento(item)}`);
+  showToast(`✓ ${modalData.nombre} ${sel.dataset.size}ml agregado`, pistaDescuento(item));
   syncModalCartBtn(); updateCartBadge(); patchGridBadges();
 };
 
@@ -2570,7 +2570,7 @@ function agregarRapido(p, op, color) {
   const { cart: nuevo, added, reason } = addItem(cart, item);
   if (!added) { if (reason === 'max_qty') showToast(`Máximo ${MAX_QTY} unidades por talla`); return false; }
   cart = nuevo; persistCart();
-  showToast(`✓ ${p.nombre} ${etiquetaTalla(item)} agregado${pistaDescuento(item)}`);
+  showToast(`✓ ${p.nombre} ${etiquetaTalla(item)} agregado`, pistaDescuento(item));
   updateCartBadge(); patchGridBadges();
   if (modalData?.id === p.id) syncModalCartBtn();
   return true;
@@ -2778,9 +2778,9 @@ function pistaDescuento(item) {
   const d = descuentoActual();
   // Solo cuando lo que se agregó cuenta para el descuento (no un paquete).
   if (!d.activo || !item || item.esPaquete || !d.niveles.length) return '';
-  if (d.nivel && d.piezas === d.nivel.piezas) return ` · ¡Ya tienes ${d.pct}% de descuento!`;
+  if (d.nivel && d.piezas === d.nivel.piezas) return `¡Ya tienes ${d.pct}% de descuento!`;
   if (d.siguiente && d.siguiente.faltan <= 2 && d.piezas > 0) {
-    return ` · ${d.siguiente.faltan} más y te descontamos ${d.siguiente.pct}%`;
+    return `${d.siguiente.faltan} más y te descontamos ${d.siguiente.pct}%`;
   }
   return '';
 }
@@ -2893,10 +2893,17 @@ function pedirTalla() {
   pills._falta = setTimeout(() => pills.classList.remove('falta'), 2800);
 }
 
-function showToast(msg) {
+/** Aviso abajo; `extra` va en un segundo renglón dorado (la pista del descuento). */
+function showToast(msg, extra = '') {
   let t = document.getElementById('toast');
   if (!t) { t = document.createElement('div'); t.id = 'toast'; document.body.appendChild(t); }
   t.textContent = msg;
+  if (extra) {
+    const e = document.createElement('span');
+    e.className = 'toast-extra';
+    e.textContent = extra;
+    t.appendChild(e);
+  }
   t.classList.add('show');
   clearTimeout(t._timer);
   t._timer = setTimeout(() => t.classList.remove('show'), 2800);
