@@ -4,6 +4,7 @@ import { auth } from './firebase-config.js';
 import { temporadaVigente, TEMPORADAS, datosTemporada, fechasSugeridas } from './temporada.js?v=3';
 import { TALLAS_DECANT, disponibilidadDe, tallaEncendida, coloresDe, conTalla, conColor } from './disponibilidad.js';
 import { COLORES_PRO, TALLAS_PRO } from './pro.js?v=2';
+import { configDescuento } from './descuento-cantidad.js';
 
 renderSidebar('ajustes');
 
@@ -210,11 +211,83 @@ async function cargarDisponibilidad() {
   try {
     const snap = await getDoc(TIENDA());
     disp = disponibilidadDe(snap.exists() ? snap.data() : {});
+    pintarDescuento(snap.exists() ? snap.data().descuentoCantidad : null);
   } catch (e) {
     console.error('No se pudo leer la disponibilidad', e);
+    pintarDescuento(null);
   }
   pintarDisponibilidad();
+  volverALaSeccion();
 }
+
+/**
+ * Si llegaste con #temporada o #ia desde el menú, el navegador bajó a esa
+ * tarjeta antes de que se llenara la de tamaños, que está arriba y crece al
+ * cargar: la empujaba hacia abajo. Se vuelve a bajar una vez, ya con todo pintado.
+ */
+let yaVolvio = false;
+function volverALaSeccion() {
+  if (yaVolvio) return;
+  yaVolvio = true;
+  const id = decodeURIComponent(location.hash.slice(1));
+  if (!id || id === 'disponibilidad') return;
+  document.getElementById(id)?.scrollIntoView({ behavior: 'instant', block: 'start' });
+}
+
+// ── Descuento por cantidad (descuento-cantidad.js) ─────────────────
+const EJEMPLO_DESC = 100;   // "3 de $100: pagan $285"
+
+function filaDescuento(n = {}) {
+  return `<div class="desc-fila">
+    <span>Desde</span><input type="number" class="form-control" min="2" max="50" step="1" data-desc="piezas" value="${n.piezas || ''}" aria-label="Decants">
+    <span>decants:</span><input type="number" class="form-control" min="1" max="50" step="0.5" data-desc="pct" value="${n.pct || ''}" aria-label="Por ciento">
+    <span>%</span><small data-desc="ejemplo"></small></div>`;
+}
+
+function ejemplosDescuento() {
+  document.querySelectorAll('.desc-fila').forEach(f => {
+    const piezas = +f.querySelector('[data-desc="piezas"]').value;
+    const pct = +f.querySelector('[data-desc="pct"]').value;
+    const total = piezas * EJEMPLO_DESC;
+    f.querySelector('[data-desc="ejemplo"]').textContent = piezas >= 2 && pct > 0
+      ? `${piezas} de $${EJEMPLO_DESC}: pagan $${total - Math.round(total * pct / 100)} (no $${total})` : '';
+  });
+}
+
+function pintarDescuento(guardado) {
+  const conf = configDescuento(guardado);
+  // Apagado se guarda con sus niveles: al volver a encender siguen ahí.
+  const niveles = guardado && Array.isArray(guardado.niveles) ? configDescuento({ niveles: guardado.niveles }).niveles : conf.niveles;
+  document.getElementById('desc-activo').checked = conf.activo;
+  const filas = [...niveles, {}, {}, {}].slice(0, Math.max(3, niveles.length));
+  document.getElementById('desc-niveles').innerHTML = filas.map(filaDescuento).join('');
+  ejemplosDescuento();
+}
+
+document.addEventListener('input', e => { if (e.target.closest('.desc-fila')) ejemplosDescuento(); });
+
+window.guardarDescuento = async () => {
+  const activo = document.getElementById('desc-activo').checked;
+  const crudos = [...document.querySelectorAll('.desc-fila')].map(f => ({
+    piezas: +f.querySelector('[data-desc="piezas"]').value,
+    pct: +f.querySelector('[data-desc="pct"]').value,
+  })).filter(n => n.piezas || n.pct);
+  const { niveles } = configDescuento({ niveles: crudos });
+  if (niveles.length < crudos.length) { toast('Revisa los renglones: desde 2 decants y entre 1% y 50%', 'error'); return; }
+  if (activo && !niveles.length) { toast('Pon al menos un nivel o apaga el descuento', 'error'); return; }
+  const btn = document.getElementById('btn-desc');
+  btn.disabled = true;
+  try {
+    await guardarEnTienda({ descuentoCantidad: { activo, niveles } });
+    pintarDescuento({ activo, niveles });
+    toast(activo ? 'Descuento guardado: ya sale en la tienda' : 'Descuento apagado', activo ? 'success' : 'info');
+  } catch (err) {
+    console.error(err);
+    toast('No se pudo guardar: ' + err.message, 'error');
+  } finally {
+    btn.disabled = false;
+  }
+};
 
 /** Guarda por campo; si config/tienda aún no existe, lo crea. */
 async function guardarEnTienda(cambios) {

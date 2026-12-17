@@ -1,6 +1,6 @@
 import {
   generoNormal, piezasVendidas, filtrarPiezas, resumenPorGenero, rankingPerfumes,
-  tallasPorGenero, porDiaSemana, periodoAnterior, cambioPct,
+  tallasPorGenero, porDiaSemana, periodoAnterior, cambioPct, observaciones, mlPorPieza,
 } from '../assets/js/estadisticas-ventas.js';
 
 const perfumes = [
@@ -87,5 +87,52 @@ describe('días y periodos', () => {
     expect(periodoAnterior(0, 160)).toBeNull();
     expect(cambioPct(150, 100)).toBe(50);
     expect(cambioPct(5, 0)).toBeNull();
+  });
+});
+
+describe('filtros por tamaño y unisex', () => {
+  test('mlPorPieza: el tamaño de cada decant; botellas 0', () => {
+    expect(piezas.filter(x => x.tipo === 'decant').map(mlPorPieza).sort((a, b) => a - b)).toEqual([3, 3, 3, 5, 10]);
+    expect(mlPorPieza(piezas.find(x => x.tipo === 'completo'))).toBe(0);
+  });
+  test('solo los de 3 ml', () => {
+    const r = filtrarPiezas(piezas, { ml: 3 });
+    expect(r.map(x => x.nombre).sort()).toEqual(['Erba Pura', 'Odyssey Aqua', 'Sauvage']);
+  });
+  test('hombre con unisex trae también los unisex; sin la casilla no', () => {
+    const con = filtrarPiezas(piezas, { tipo: 'decant', genero: 'Caballero', conUnisex: true });
+    const sin = filtrarPiezas(piezas, { tipo: 'decant', genero: 'Caballero' });
+    expect(con.some(x => x.genero === 'Unisex')).toBe(true);
+    expect(sin.some(x => x.genero === 'Unisex')).toBe(false);
+    expect(con.length).toBe(sin.length + 1);
+  });
+  test('la casilla no mete unisex cuando se elige Unisex o Todos', () => {
+    expect(filtrarPiezas(piezas, { genero: 'Unisex', conUnisex: true }).every(x => x.genero === 'Unisex')).toBe(true);
+  });
+  test('rankingPerfumes cuenta cuántos de cada tamaño', () => {
+    const sau = rankingPerfumes(filtrarPiezas(piezas, { tipo: 'decant' })).find(r => r.nombre === 'Sauvage');
+    expect(sau.porTalla).toEqual({ 3: 1, 5: 2 });
+  });
+});
+
+describe('observaciones', () => {
+  const muchas = (nombre, genero, ml, n, t = SAB) => Array.from({ length: n }, () => ({
+    clave: 'decant:' + nombre, nombre, marca: 'M', genero, tipo: 'decant', ml, piezas: 1, importe: ml * 20, t,
+  }));
+  test('sin piezas, nada', () => {
+    expect(observaciones([])).toEqual([]);
+  });
+  test('tamaño favorito por género, el mejor día, qué sube y los unisex', () => {
+    const ahora = [...muchas('Hawas Ice', 'Caballero', 5, 12), ...muchas('Khamrah', 'Unisex', 10, 2), ...muchas('Aqua', 'Caballero', 10, 1, LUN)];
+    const antes = [...muchas('Hawas Ice', 'Caballero', 5, 4)];
+    const textos = observaciones(ahora, { anteriores: antes }).map(o => o.texto);
+    expect(textos).toContain('En hombre el tamaño que más se lleva es el de 5 ml (92% de sus decants).');
+    expect(textos.some(t => t.startsWith('El sábado vendes'))).toBe(true);
+    expect(textos).toContain('Hawas Ice viene subiendo: 8 piezas más que en el periodo anterior.');
+    expect(textos).toContain('Los unisex son el 13% de lo vendido; el que más se mueve es Khamrah.');
+  });
+  test('lo que bajó, aunque ya no se haya vendido', () => {
+    const textos = observaciones(muchas('Aqua', 'Caballero', 5, 1), { anteriores: muchas('Sauvage', 'Caballero', 5, 4) }).map(o => o.texto);
+    expect(textos).toContain('Sauvage bajó: 4 piezas menos que en el periodo anterior.');
   });
 });

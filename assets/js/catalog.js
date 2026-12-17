@@ -3,7 +3,8 @@ import { db, auth, collection, getDocs, query, where, onAuthStateChanged, doc, u
 import { addItem, decrementItem, removeItem, clearCart as pureCleart,
          calcTotal, totalUnits, buildWhatsAppURL, getItemQty, MAX_QTY,
          saveCart, loadCart, clearSavedCart, cartExpiresInMinutes, revalidarCarrito, pedidoVencido, tallaPreelegida }
-  from './cart.js?v=6';
+  from './cart.js?v=7';
+import { descuentoDelCarrito, mensajeDescuento, totalConDescuento, resumenNiveles } from './descuento-cantidad.js';
 import { perfumeURL, perfumeFullURL, getSlugFromHash, findBySlug, rutaProducto, slugDeBusqueda } from './slug.js?v=2';
 import { similares } from './similares.js';
 import { opcionesPro, sufijoPro, etiquetaTalla, COLORES_PRO } from './pro.js?v=2';
@@ -45,7 +46,7 @@ if (!ES_PRODUCTO) {
     window.location.replace('producto.html?' + q.toString());
   }
 }
-import { leerCache, guardarCache, borrarCache } from './catalogo-cache.js?v=3';
+import { leerCache, guardarCache, borrarCache } from './catalogo-cache.js?v=4';
 import { precargarImagen } from './imagenes.js';
 import { parsearFicha } from './ficha.js';
 import { significadoNota } from './notas-olfativas.js';
@@ -153,6 +154,10 @@ window.undoDelete = () => {
 // Tamaños apagados (Ajustes → Disponibilidad: se acabaron esos envases) no se
 // ofrecen: ni en la tarjeta ni en el "desde"; en la ficha salen "Agotado".
 let disp = disponibilidadDe({});
+// Descuento por cantidad (descuento-cantidad.js): config/tienda.descuentoCantidad;
+// sin nada guardado, 3 → 5 %, 5 → 7 %, 10 → 10 %.
+let confDescuento = null;
+const descuentoActual = () => descuentoDelCarrito(cart, confDescuento);
 const tallaALaVenta = (p, k) => p.tipo === 'paquete' || tallaEncendida(disp, k);
 const hayColorPro = t => coloresDe(disp, t).length > 0;
 
@@ -593,6 +598,7 @@ async function traerDeFirestore() {
     all: items, disable2ml, famData, temporadaConfig: tienda.temporada || null, proExtra: Number(tienda.reforzadaVenta) || 0,
     tallasApagadas: Array.isArray(tienda.tallasApagadas) ? tienda.tallasApagadas : [],
     proApagados: tienda.proApagados || {},
+    descuentoCantidad: tienda.descuentoCantidad || null,
   };
 }
 
@@ -670,6 +676,8 @@ async function load() {
   window.disable2ml = datos.disable2ml;
   disp = disponibilidadDe({ disable2ml: datos.disable2ml, tallasApagadas: datos.tallasApagadas, proApagados: datos.proApagados });
   window.proExtra = Number(datos.proExtra) || 0;
+  confDescuento = datos.descuentoCantidad || null;
+  pintarTotales();
   iconosFamilia = Object.fromEntries((datos.famData || []).map(f => [f.nombre, f.emoji || '']));
 
   // Tipos: los 3 fijos — se usan para filtrar por p.categoria
@@ -1880,6 +1888,7 @@ window.openModal = (id, pushHash = false) => {
   if (proInfo) proInfo.hidden = !pros.length;
   const pillsEl = document.getElementById('modal-pills');
   pillsEl.innerHTML = pillsHTML;
+  pintarPromoFicha(isAgotado ? null : p);
 
   // Ningún tamaño viene marcado, salvo que no haya más opción o ya lleve uno (cart.js).
   const opciones = [...pillsEl.querySelectorAll('.mpill:not(:disabled)')];
@@ -2383,15 +2392,16 @@ window.addToCart = () => {
   const { cart: newCart, added, reason } = addItem(cart, item);
   if (!added) { if (reason === 'max_qty') showToast(`Máximo ${MAX_QTY} unidades por talla`); return; }
   cart = newCart; persistCart();
-  showToast(`✓ ${modalData.nombre} ${sel.dataset.size}ml agregado`);
+  showToast(`✓ ${modalData.nombre} ${sel.dataset.size}ml agregado${pistaDescuento(item)}`);
   syncModalCartBtn(); updateCartBadge(); patchGridBadges();
 };
 
 // ── Compra rápida desde la tarjeta (compra-rapida.js) ──────────────
-// La tarjeta ya no lista precios: "Desde $X ▾" despliega los tamaños (y los
-// PRO, que piden color). Elegido uno, la pestaña lo muestra y la bolsita de la
-// foto se enciende; tocarla lo agrega. Tocar la bolsita sin elegir abre el menú.
-const elegidos = new Map();   // id → { opId, color }
+// La tarjeta ya no lista precios: "Desde $X ▾" (o la bolsita de la foto)
+// despliega los tamaños, y tocar uno LO AGREGA a la bolsa. Antes había que
+// elegirlo y luego tocar la bolsita: en el celular la gente elegía el tamaño,
+// creía que ya estaba y se iba sin él. El PRO pide color: tocar el color lo agrega.
+const elegidos = new Map();   // id → { opId, color }: solo el PRO a medio elegir
 let pop = null, popCard = null;
 
 function rapidas(p) {
@@ -2441,10 +2451,18 @@ function abrirElige(card, p) {
   cerrarElige();
   const ops = rapidas(p);
   const e = elegidos.get(p.id) || {};
-  const fila = o => `<button type="button" role="option" class="ep-op${e.opId === o.id ? ' sel' : ''}" data-op="${escFicha(o.id)}" aria-selected="${e.opId === o.id}">
-      <span class="ep-ml">${escFicha(o.size)} ml${o.pro ? ' <b class="pro-tag">PRO</b>' : ''}</span>
+  // Cuántos de ese tamaño ya van en la bolsa (los PRO de cualquier color).
+  const enBolsa = o => cart.filter(i => i.id === p.id && !i.customItems && String(i.size) === String(o.size) && !!i.pro === !!o.pro)
+    .reduce((s, i) => s + (i.qty || 1), 0);
+  const fila = o => {
+    const n = enBolsa(o);
+    return `<button type="button" role="option" class="ep-op${e.opId === o.id ? ' sel' : ''}" data-op="${escFicha(o.id)}" aria-selected="${e.opId === o.id}"
+      aria-label="Agregar ${escFicha(o.size)} ml${o.pro ? ' PRO' : ''} por $${o.price}${n ? `, ya llevas ${n}` : ''}">
+      <span class="ep-ml">${escFicha(o.size)} ml${o.pro ? ' <b class="pro-tag">PRO</b>' : ''}${n ? `<span class="ep-llevas">×${n}</span>` : ''}</span>
       <span>${o.ahorro > 0 ? `<span class="ep-ahorro">Ahorras $${o.ahorro}</span>` : ''}</span>
-      <b class="ep-precio">$${o.price}</b></button>`;
+      <b class="ep-precio">$${o.price}</b>
+      <span class="ep-mas" aria-hidden="true"><i class="bi ${o.pro ? 'bi-palette' : 'bi-bag-plus'}"></i></span></button>`;
+  };
   const normales = ops.filter(o => !o.pro), pros = ops.filter(o => o.pro);
   const proElegido = pros.some(o => o.id === e.opId);
   // Los colores del tamaño PRO elegido (cambian si cambias de 5 a 10 ml).
@@ -2454,7 +2472,7 @@ function abrirElige(card, p) {
   pop.className = 'elige-pop';
   pop.setAttribute('role', 'listbox');
   pop.setAttribute('aria-label', `Tamaños de ${p.nombre}`);
-  pop.innerHTML = `<div class="ep-head"><span>Elige tu tamaño</span><button type="button" class="ep-x" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button></div>
+  pop.innerHTML = `<div class="ep-head"><span>Toca un tamaño para agregarlo</span><button type="button" class="ep-x" aria-label="Cerrar"><i class="bi bi-x-lg"></i></button></div>
     ${normales.map(fila).join('')}
     ${pros.length ? `<div class="ep-sep"><b class="pro-tag">PRO</b> Envase reforzado de aluminio, ideal para viaje</div>
       ${pros.map(fila).join('')}
@@ -2471,13 +2489,25 @@ function abrirElige(card, p) {
     if (el.closest('.ep-x')) { cerrarElige(); return; }
     const opEl = el.closest('.ep-op');
     if (opEl) {
+      // Ya se agregó y el menú está por cerrarse: un segundo toque rápido no suma otro.
+      if (pop.classList.contains('agregando')) return;
       const op = ops.find(o => o.id === opEl.dataset.op);
       if (!op) return;
       const previo = elegidos.get(p.id);
       // El color de antes se queda solo si también hay en este tamaño.
       const colorPrevio = op.pro && previo && previo.color && coloresDe(disp, op.size).some(c => c.id === previo.color) ? previo.color : null;
+      if (!op.pro) {
+        // Se agrega de una vez; el renglón brilla un momento antes de cerrar.
+        if (!agregarRapido(p, op, null)) return;
+        elegidos.delete(p.id);
+        pop.classList.add('agregando');
+        opEl.classList.add('agregado');
+        setTimeout(() => { if (popCard === card) cerrarElige(); }, 260);
+        refrescarTarjeta(card, p);
+        confirmarRapida(card);
+        return;
+      }
       elegidos.set(p.id, { opId: op.id, color: colorPrevio });
-      if (!op.pro) { cerrarElige(); refrescarTarjeta(card, p); return; }
       // PRO: falta el color; el menú se queda abierto con los colores.
       pop.querySelectorAll('.ep-op').forEach(b => { b.classList.toggle('sel', b === opEl); b.setAttribute('aria-selected', b === opEl); });
       pop.querySelector('.ep-swatches').innerHTML = swatches(op.size, colorPrevio);
@@ -2490,9 +2520,11 @@ function abrirElige(card, p) {
     if (colorEl) {
       const actual = elegidos.get(p.id);
       if (!actual) return;
-      elegidos.set(p.id, { ...actual, color: colorEl.dataset.color });
+      const op = ops.find(o => o.id === actual.opId);
       window.colorPro = colorEl.dataset.color;
+      elegidos.delete(p.id);
       cerrarElige();
+      if (op && agregarRapido(p, op, colorEl.dataset.color)) confirmarRapida(card);
       refrescarTarjeta(card, p);
     }
   });
@@ -2538,7 +2570,7 @@ function agregarRapido(p, op, color) {
   const { cart: nuevo, added, reason } = addItem(cart, item);
   if (!added) { if (reason === 'max_qty') showToast(`Máximo ${MAX_QTY} unidades por talla`); return false; }
   cart = nuevo; persistCart();
-  showToast(`✓ ${p.nombre} ${etiquetaTalla(item)} agregado`);
+  showToast(`✓ ${p.nombre} ${etiquetaTalla(item)} agregado${pistaDescuento(item)}`);
   updateCartBadge(); patchGridBadges();
   if (modalData?.id === p.id) syncModalCartBtn();
   return true;
@@ -2706,6 +2738,70 @@ window.toggleCart = () => {
   renderCartDrawer();
 };
 
+/**
+ * Total de la bolsa ya con el descuento por cantidad, su desglose y el
+ * empujón ("Agrega 1 decant más y te descontamos 5%"). Las piezas se crean
+ * aquí para no duplicar el marcado en index.html y producto.html.
+ */
+function pintarTotales() {
+  const subtotal = calcTotal(cart);
+  const d = descuentoActual();
+  const totalEl = document.getElementById('cart-total');
+  if (totalEl) totalEl.textContent = '$' + totalConDescuento(subtotal, d) + ' MXN';
+  const foot = document.getElementById('cart-footer');
+  const filaTotal = foot && foot.querySelector('.cart-total-row');
+  if (!filaTotal) return;
+  let promo = document.getElementById('cart-promo');
+  if (!promo) {
+    promo = document.createElement('div');
+    promo.id = 'cart-promo';
+    foot.insertBefore(promo, foot.firstChild);
+  }
+  let desglose = document.getElementById('cart-desglose');
+  if (!desglose) {
+    desglose = document.createElement('div');
+    desglose.id = 'cart-desglose';
+    foot.insertBefore(desglose, filaTotal);
+  }
+  const m = cart.length ? mensajeDescuento(d) : null;
+  promo.innerHTML = m ? `<div class="cart-promo${m.logrado ? ' logrado' : ''}">
+      <div class="cp-txt"><i class="bi ${m.logrado ? 'bi-stars' : 'bi-tag'}" aria-hidden="true"></i><span>${m.texto}</span></div>
+      <div class="cp-barra" aria-hidden="true"><span style="width:${Math.round(m.avance * 100)}%"></span></div>
+    </div>` : '';
+  desglose.innerHTML = d.monto ? `
+    <div class="cart-sub-row"><span>Subtotal</span><span>$${subtotal} MXN</span></div>
+    <div class="cart-sub-row desc"><span>Descuento ${d.pct}% por ${d.piezas} decants</span><span>−$${d.monto} MXN</span></div>` : '';
+}
+
+/** Lo que se suma al aviso de "agregado": subiste de nivel, o te falta poco. */
+function pistaDescuento(item) {
+  const d = descuentoActual();
+  // Solo cuando lo que se agregó cuenta para el descuento (no un paquete).
+  if (!d.activo || !item || item.esPaquete || !d.niveles.length) return '';
+  if (d.nivel && d.piezas === d.nivel.piezas) return ` · ¡Ya tienes ${d.pct}% de descuento!`;
+  if (d.siguiente && d.siguiente.faltan <= 2 && d.piezas > 0) {
+    return ` · ${d.siguiente.faltan} más y te descontamos ${d.siguiente.pct}%`;
+  }
+  return '';
+}
+
+/** "Llévate 3 decants −5% · 5 −7% · 10 −10%" debajo de los tamaños (solo decants). */
+function pintarPromoFicha(p) {
+  const pills = document.getElementById('modal-pills');
+  if (!pills) return;
+  let el = document.getElementById('promo-ficha');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'promo-ficha';
+    el.className = 'promo-ficha';
+    const tras = document.getElementById('pro-colores') || pills;
+    tras.after(el);
+  }
+  const txt = p && p.tipo !== 'paquete' && p.tipo !== 'accesorio' && !p.isAccesorio ? resumenNiveles(confDescuento) : '';
+  el.hidden = !txt;
+  el.innerHTML = txt ? `<i class="bi bi-tag" aria-hidden="true"></i> Llévate varios: ${txt}` : '';
+}
+
 function updateCartBadge() {
   const badge    = document.getElementById('cart-badge');
   const fabBadge = document.getElementById('cart-badge-fab');
@@ -2713,8 +2809,7 @@ function updateCartBadge() {
   const units    = totalUnits(cart);
   [badge, fabBadge].forEach(b => { if (!b) return; b.textContent = units; b.style.display = units > 0 ? 'flex' : 'none'; });
   if (fab) fab.classList.toggle('has-items', units > 0);
-  const totalEl = document.getElementById('cart-total');
-  if (totalEl) totalEl.textContent = '$' + calcTotal(cart) + ' MXN';
+  pintarTotales();
 }
 
 function renderCartDrawer() {
@@ -2757,14 +2852,13 @@ function renderCartDrawer() {
       </div>
     </div>`;
   }).join('');
-  const totalEl = document.getElementById('cart-total');
-  if (totalEl) totalEl.textContent = '$' + calcTotal(cart) + ' MXN';
+  pintarTotales();
   if (body) body.scrollTop = 0;
 }
 
 window.sendCartWA = () => {
   if (checkCartTTL()) return;
-  const url = buildWhatsAppURL(cart, '526648162623');
+  const url = buildWhatsAppURL(cart, '526648162623', descuentoActual());
   if (!url) return;
   const w = window.open(url, '_blank');
   // Solo se borra el pedido si WhatsApp sí se abrió: con un bloqueador de

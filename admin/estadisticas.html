@@ -108,6 +108,21 @@
     .rank .nom small { color:var(--text-muted); font-size:11.5px; }
     .chip-gen { display:inline-block; font-size:10.5px; font-weight:700; padding:1px 6px; border-radius:4px; margin-left:4px; background:rgba(255,255,255,.07); color:var(--text-muted); }
     .chip-gen.Caballero { background:rgba(96,165,250,.15); color:#7fb2f5; }
+    .tallas-fila { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
+    .chip-talla { font-size:10.5px; padding:1px 6px; border-radius:4px; background:rgba(201,168,76,.1); color:var(--text-muted); white-space:nowrap; }
+    .chip-talla b { color:var(--accent); font-weight:700; }
+    .mov-unisex { display:inline-flex; align-items:center; gap:7px; font-size:12.5px; font-weight:600; color:var(--text-muted); cursor:pointer;
+                  padding:6px 12px; border:1px dashed var(--border); border-radius:99px; }
+    .mov-unisex input { width:15px; height:15px; accent-color:var(--accent); }
+    .mov-unisex[hidden], #mov-talla[hidden] { display:none; }
+    .mov-obs:empty { display:none; }
+    .mov-obs { margin:-4px 0 16px; padding:12px 14px; border:1px solid var(--border); border-radius:12px; background:var(--bg-card2); }
+    .mov-obs h4 { margin-bottom:8px; }
+    .mov-obs-lista { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:6px 18px; }
+    .mov-obs-lista li { display:flex; gap:8px; font-size:13px; line-height:1.4; color:var(--text-secondary, var(--text-muted)); }
+    .mov-obs-lista i { color:var(--accent); margin-top:1px; }
+    .tallas-tabla th.sel, .tallas-tabla td.sel { background:rgba(201,168,76,.1); }
+    .tallas-tabla td.tot { color:var(--text-muted); }
     .chip-gen.Dama { background:rgba(244,114,182,.15); color:#f08cc4; }
     .chip-gen.Unisex { background:rgba(201,168,76,.15); color:var(--accent); }
     .rank-wrap { overflow-x:auto; }
@@ -286,8 +301,20 @@
             <button data-v="Dama">Mujer</button>
             <button data-v="Unisex">Unisex</button>
           </div>
+          <div class="seg" id="mov-talla" role="tablist" aria-label="Tamaño">
+            <button data-v="0" class="on">Todos los ml</button>
+            <button data-v="2">2 ml</button>
+            <button data-v="3">3 ml</button>
+            <button data-v="5">5 ml</button>
+            <button data-v="10">10 ml</button>
+            <button data-v="30">30 ml</button>
+          </div>
+          <label class="mov-unisex" id="mov-unisex-wrap" hidden title="Los unisex los compran hombres y mujeres: así ves todo lo que se lleva cada uno">
+            <input type="checkbox" id="mov-unisex" checked> Sumar los unisex
+          </label>
         </div>
         <div class="mov-generos" id="mov-generos" data-esq="tarjetas:3:118"></div>
+        <div class="mov-obs" id="mov-obs"></div>
         <div class="mov-cols">
           <div>
             <h4><span id="mov-rank-tit">Perfumes que más se mueven</span>
@@ -445,6 +472,6 @@
   </div>
 </div>
 
-<script type="module" src="../assets/js/estadisticas.js?v=3.2"></script>
+<script type="module" src="../assets/js/estadisticas.js?v=3.3"></script>
 </body>
 </html>

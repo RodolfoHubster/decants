@@ -109,7 +109,11 @@ export function totalUnits(cart) {
   return cart.reduce((sum, i) => sum + (i.qty || 1), 0);
 }
 
-export function buildWhatsAppURL(cart, waNumber) {
+/**
+ * @param {object} [descuento]  descuento-cantidad.js → descuentoDelCarrito; con
+ *   monto, el mensaje lleva el subtotal, el descuento y el total ya descontado.
+ */
+export function buildWhatsAppURL(cart, waNumber, descuento = null) {
   if (!cart.length) return null;
   const { renglones, total } = preciosDelCarrito(cart);
   const lines = cart.map((i, n) => {
@@ -130,7 +134,11 @@ export function buildWhatsAppURL(cart, waNumber) {
     if (i.sorpresa) base += `\n  ↳ +1 sorpresa de Fito`;
     return base;
   }).join('\n');
-  const msg   = `Hola! Quisiera hacer el siguiente pedido de decants:\n\n${lines}\n\n*Total estimado: $${total} MXN*\n\n¿Tienen disponibilidad? 🙏`;
+  const monto = descuento && descuento.monto > 0 ? descuento.monto : 0;
+  const cuentas = monto
+    ? `Subtotal: $${total} MXN\nDescuento por llevar ${descuento.piezas} decants (${descuento.pct}%): -$${monto} MXN\n*Total estimado: $${total - monto} MXN*`
+    : `*Total estimado: $${total} MXN*`;
+  const msg   = `Hola! Quisiera hacer el siguiente pedido de decants:\n\n${lines}\n\n${cuentas}\n\n¿Tienen disponibilidad? 🙏`;
   return `https://wa.me/${waNumber}?text=${encodeURIComponent(msg)}`;
 }
 

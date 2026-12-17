@@ -55,6 +55,23 @@
     .pkg-items li { font-size:12px; padding:3px 8px; border-radius:6px; background:rgba(255,255,255,.04); }
     .pkg-items li.ago { color:#ef4444; text-decoration:line-through; }
     .pkg-vacio { grid-column:1/-1; text-align:center; padding:24px; color:var(--text-faint); }
+    /* Costo y ganancia (costo-paquetes.js) */
+    .pkg-ganancia { display:flex; flex-wrap:wrap; gap:6px; align-items:center; }
+    .pkg-gana { font-size:11.5px; padding:3px 8px; border-radius:6px; background:rgba(255,255,255,.04); color:var(--text-muted); cursor:help; }
+    .pkg-gana b { font-weight:700; }
+    .pkg-gana.bueno b, .pkg-tabla td.bueno { color:#4ade80; }
+    .pkg-gana.medio b, .pkg-tabla td.medio { color:#f0b44c; }
+    .pkg-gana.bajo b, .pkg-tabla td.bajo { color:#ef4444; }
+    .pkg-dudoso { font-size:11.5px; color:#f0b44c; cursor:help; }
+    .pkg-analisis:empty { display:none; }
+    .pkg-analisis { margin-top:10px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--bg-card2); overflow-x:auto; }
+    .pkg-tabla { width:100%; border-collapse:collapse; font-size:12.5px; }
+    .pkg-tabla th { text-align:right; font-size:11px; font-weight:600; color:var(--text-muted); padding:4px 6px; }
+    .pkg-tabla td { text-align:right; padding:5px 6px; border-top:1px solid rgba(255,255,255,.05); white-space:nowrap; }
+    .pkg-tabla td:first-child, .pkg-tabla th:first-child { text-align:left; font-weight:600; }
+    .pkg-tabla small { color:var(--text-faint); font-size:10.5px; }
+    .pkg-usar { border:1px solid var(--accent-border); background:var(--accent-soft); color:var(--accent); border-radius:99px; padding:2px 9px; font:inherit; font-size:12px; font-weight:700; cursor:pointer; }
+    .pkg-nota { font-size:11.5px; color:var(--text-muted); margin:8px 0 0; line-height:1.45; }
     @media (max-width:640px) { .pkg-grid { grid-template-columns:1fr; padding:10px; } }
   </style>
 </head>
@@ -138,6 +155,8 @@
           <div class="precio-item"><label>10 ml</label><input class="form-control" type="number" id="px10" min="0" placeholder="0"></div>
         </div>
         <div style="font-size:11px;color:var(--text-faint);margin-top:4px;">El ahorro se calculará automáticamente según la suma de los perfumes individuales.</div>
+        <!-- Costo y ganancia mientras lo armas (costo-paquetes.js) -->
+        <div class="pkg-analisis" id="pkg-analisis"></div>
       </div>
 
       <div class="form-group"><label>Descripción / Detalles</label><textarea class="form-control" id="p-desc" rows="2" placeholder="Ideal para citas de noche. Incluye notas maderosas..."></textarea></div>
@@ -220,6 +239,6 @@
 </div>
 
 <script src="https://widget.cloudinary.com/v2.0/global/all.js" type="text/javascript"></script>
-<script type="module" src="../assets/js/paquetes.js?v=2.3"></script>
+<script type="module" src="../assets/js/paquetes.js?v=2.5"></script>
 </body>
 </html>

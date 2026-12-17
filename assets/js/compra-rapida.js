@@ -1,9 +1,10 @@
 /**
  * compra-rapida.js — Elegir tamaño y agregar al carrito desde la tarjeta. Sin DOM.
  *
- * La tarjeta muestra "Desde $X ▾"; al tocarlo se despliegan los tamaños (y los
- * PRO, que piden color). Elegido uno, la bolsita de la foto lo agrega. Los
- * paquetes (hay que escoger perfumes) se compran desde la ficha.
+ * La tarjeta muestra "Desde $X ▾"; al tocarlo (o la bolsita de la foto) se
+ * despliegan los tamaños, y tocar uno lo agrega a la bolsa. El PRO pide color:
+ * tocar el color lo agrega. Los paquetes (hay que escoger perfumes) se compran
+ * desde la ficha.
  */
 import { ahorroPorTalla } from './precios.js';
 import { opcionesPro, sufijoPro } from './pro.js?v=2';

@@ -68,8 +68,12 @@ export function renderSidebar(active) {
     }
     .sb-group-children.open { max-height:400px; }
     .sb-group-children li a {
-      padding-left:36px !important; font-size:13px !important;
+      padding-left:28px !important; padding-right:10px !important; font-size:13px !important;
     }
+    /* La barra de desplazamiento del menú se veía como una línea dorada de arriba abajo:
+       ahora casi no se ve y solo aparece con el mouse encima. */
+    .sidebar { scrollbar-width:thin; scrollbar-color:transparent transparent; }
+    .sidebar:hover { scrollbar-color:rgba(255,255,255,.16) transparent; }
   </style>
   <nav class="sidebar" id="sidebar">
     <div class="sidebar-logo">
@@ -117,9 +121,11 @@ export function renderSidebar(active) {
           <i class="bi bi-chevron-down chevron"></i>
         </div>
         <ul class="sb-group-children ${isOpen('ajustes_grp','ajustes','novedades','anuncios')}">
-          <li><a href="./ajustes.html"   class="${active==='ajustes'?'active':''}"><i class="bi bi-cpu"></i> Inteligencia artificial</a></li>
-          <li><a href="./ajustes.html#disponibilidad"><i class="bi bi-toggles"></i> Tamaños y colores PRO</a></li>
-          <li><a href="./ajustes.html#temporada"><i class="bi bi-stars"></i> Temporada (Navidad, Halloween)</a></li>
+          <!-- Las tres de ajustes.html van en el orden de sus tarjetas; seguirSecciones() marca la que estás viendo -->
+          <li><a href="./ajustes.html#disponibilidad"><i class="bi bi-toggles"></i> Tamaños y colores</a></li>
+          <li><a href="./ajustes.html#descuento"><i class="bi bi-tags"></i> Descuento por cantidad</a></li>
+          <li><a href="./ajustes.html#temporada"><i class="bi bi-calendar-heart"></i> Temporada</a></li>
+          <li><a href="./ajustes.html#ia"><i class="bi bi-cpu"></i> Inteligencia artificial</a></li>
           <li><a href="./novedades.html" class="${active==='novedades'?'active':''}"><i class="bi bi-stars"></i> Aviso de novedades</a></li>
           <li><a href="./anuncios.html"  class="${active==='anuncios'?'active':''}"><i class="bi bi-megaphone"></i> Anuncios</a></li>
         </ul>
@@ -147,9 +153,60 @@ export function renderSidebar(active) {
   });
 
   restaurarScroll();
+  seguirSecciones();
 
   // La barra de filtros ya está en el HTML cuando corre esto.
   initFiltrosAdmin();
+}
+
+/**
+ * Páginas con varias secciones en el menú (Ajustes): marca la que estás viendo.
+ *
+ * Antes "Inteligencia artificial" se quedaba marcada siempre, aunque
+ * estuvieras en Tamaños o en Temporada. Se toman los links del menú que
+ * apuntan a una sección (#id) de esta misma página y se prende el de la
+ * sección que está arriba en la pantalla. Al tocar uno se marca ese, aunque
+ * su sección no alcance a subir hasta arriba (la última, si es corta).
+ */
+function seguirSecciones() {
+  const pagina = location.pathname.split('/').pop() || 'index.html';
+  const pares = [...document.querySelectorAll('#sidebar a[href*="#"]')]
+    .filter(a => a.getAttribute('href').split('#')[0].replace('./', '') === pagina)
+    .map(a => [a, document.getElementById(a.hash.slice(1))])
+    .filter(([, sec]) => sec)
+    .sort((x, y) => (x[1].compareDocumentPosition(y[1]) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1));
+  if (!pares.length) return;
+
+  const marcar = a => pares.forEach(([l]) => {
+    l.classList.toggle('active', l === a);
+    if (l === a) l.setAttribute('aria-current', 'location'); else l.removeAttribute('aria-current');
+  });
+  const porScroll = () => {
+    let actual = pares[0][0];
+    for (const [a, sec] of pares) if (sec.getBoundingClientRect().top <= 140) actual = a;
+    const alFondo = innerHeight + scrollY >= document.documentElement.scrollHeight - 4;
+    if (alFondo && scrollY > 0) actual = pares[pares.length - 1][0];
+    marcar(actual);
+  };
+
+  // Mientras baja sola hacia la sección que tocaste (scroll suave), no se recalcula:
+  // se suelta al terminar de bajar (scrollend) o, si no se movió, a los 2 s.
+  let fijo = false, soltar = 0;
+  for (const [a] of pares) {
+    a.addEventListener('click', () => {
+      marcar(a);
+      fijo = true;
+      clearTimeout(soltar);
+      soltar = setTimeout(() => { fijo = false; }, 2000);
+      if (innerWidth <= 768) window.closeSidebar?.();
+    });
+  }
+  window.addEventListener('scrollend', () => { fijo = false; clearTimeout(soltar); });
+  // Son tres medidas por evento: no hace falta espaciarlas.
+  window.addEventListener('scroll', () => { if (!fijo) porScroll(); }, { passive: true });
+
+  const deEntrada = pares.find(([a]) => a.hash === location.hash);
+  if (deEntrada) marcar(deEntrada[0]); else porScroll();
 }
 
 /** Dónde se quedó el scroll del menú, para esta pestaña. */

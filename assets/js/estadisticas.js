@@ -26,8 +26,8 @@ const pctMerma = m => `${Math.round(m * 100)}%`;
 import { toast } from './toast.js';
 import {
   GENEROS, SIN_GENERO, piezasVendidas, filtrarPiezas, resumenPorGenero, rankingPerfumes,
-  tallasPorGenero, porDiaSemana, periodoAnterior, cambioPct,
-} from './estadisticas-ventas.js?v=2';
+  tallasPorGenero, porDiaSemana, periodoAnterior, cambioPct, observaciones, TALLAS_DECANT,
+} from './estadisticas-ventas.js?v=3';
 
 let ventas = [];
 let ventasFiltradas = [];
@@ -205,6 +205,8 @@ function renderDecisiones() {
 
 // ── Qué se mueve ────────────────────────────────────────────────────────────
 let movTipo = 'decant', movGenero = '', movBuscar = '';
+let movTalla = 0;        // 0 = todos los tamaños
+let movUnisex = true;    // en Hombre y Mujer también salen los unisex, marcados
 const ETIQ_GEN = { Caballero: 'Hombre', Dama: 'Mujer', Unisex: 'Unisex', [SIN_GENERO]: 'Sin género' };
 const fechaCorta = t => t ? new Date(t).toLocaleDateString('es-MX', { day: 'numeric', month: 'short' }) : '—';
 
@@ -212,10 +214,15 @@ function renderMovimiento() {
   const cont = document.getElementById('mov');
   if (!cont) return;
   const ahora = Date.now();
-  const enPeriodo = filtrarPiezas(piezasTodas, { desde: periodoDesde, tipo: movTipo });
+  const talla = movTipo === 'completo' ? 0 : movTalla;
+  const enPeriodo = filtrarPiezas(piezasTodas, { desde: periodoDesde, tipo: movTipo, ml: talla });
   const ant = periodoAnterior(periodoDesde, ahora);
   const resumen = resumenPorGenero(enPeriodo);
-  const resumenAnt = ant ? resumenPorGenero(filtrarPiezas(piezasTodas, { ...ant, tipo: movTipo })) : null;
+  const resumenAnt = ant ? resumenPorGenero(filtrarPiezas(piezasTodas, { ...ant, tipo: movTipo, ml: talla })) : null;
+  // Los unisex los usan hombres y mujeres: con la casilla, salen en los dos (marcados).
+  const sumaUnisex = movUnisex && (movGenero === 'Caballero' || movGenero === 'Dama');
+  document.getElementById('mov-unisex-wrap').hidden = !(movGenero === 'Caballero' || movGenero === 'Dama');
+  document.getElementById('mov-talla').hidden = movTipo === 'completo';
   const unidad = movTipo === 'completo' ? 'botellas' : movTipo === 'decant' ? 'decants' : 'piezas';
 
   // Tarjetas por género
@@ -235,12 +242,12 @@ function renderMovimiento() {
   }).join('');
 
   // Ranking completo
-  const piezasGen = movGenero ? enPeriodo.filter(x => x.genero === movGenero) : enPeriodo;
+  const piezasGen = filtrarPiezas(enPeriodo, { genero: movGenero, conUnisex: sumaUnisex });
   let rank = rankingPerfumes(piezasGen).map((r, i) => ({ ...r, pos: i + 1 }));
   const q = movBuscar.trim().toLowerCase();
   if (q) rank = rank.filter(r => `${r.nombre} ${r.marca}`.toLowerCase().includes(q));
   document.getElementById('mov-rank-tit').textContent =
-    `${movGenero ? `De ${ETIQ_GEN[movGenero].toLowerCase()}` : 'Todos'}: ${rank.length} ${rank.length === 1 ? 'perfume' : 'perfumes'}`;
+    `${movGenero ? `De ${ETIQ_GEN[movGenero].toLowerCase()}${sumaUnisex ? ' + unisex' : ''}` : 'Todos'}${talla ? ` · ${talla} ml` : ''}: ${rank.length} ${rank.length === 1 ? 'perfume' : 'perfumes'}`;
   const todas = abiertas.has('mov') || !!q;
   const visibles = todas ? rank : rank.slice(0, 10);
   const conMl = movTipo !== 'completo';
@@ -250,7 +257,7 @@ function renderMovimiento() {
       <tbody>${visibles.map(r => `
         <tr class="${r.pos <= 5 ? 'top' : ''}">
           <td class="pos">${r.pos <= 3 ? ['🥇', '🥈', '🥉'][r.pos - 1] : r.pos}</td>
-          <td class="nom"><strong>${escHtml(r.nombre)}</strong><small>${escHtml(r.marca)}${!movGenero ? `<span class="chip-gen ${r.genero}">${ETIQ_GEN[r.genero]}</span>` : ''}${movTipo === '' ? ` · ${r.tipo === 'completo' ? 'botella' : 'decant'}` : ''}</small></td>
+          <td class="nom"><strong>${escHtml(r.nombre)}</strong><small>${escHtml(r.marca)}${!movGenero || (sumaUnisex && r.genero === 'Unisex') ? `<span class="chip-gen ${r.genero}">${ETIQ_GEN[r.genero]}</span>` : ''}${movTipo === '' ? ` · ${r.tipo === 'completo' ? 'botella' : 'decant'}` : ''}</small>${!talla ? tallasDeFila(r) : ''}</td>
           <td class="num">${r.piezas}</td>${conMl ? `<td class="num">${Math.round(r.ml) || '—'}</td>` : ''}
           <td class="num">${mxn(r.importe)}</td>
           <td class="num">${fechaCorta(r.ultima)}</td>
@@ -258,20 +265,29 @@ function renderMovimiento() {
     </table>${!q && rank.length > 10 ? `<button type="button" class="ver-todos" data-lista="mov">${todas ? 'Ver solo el top 10' : `Ver la lista completa (${rank.length})`}</button>` : ''}`
     : `<div class="dec-vacio">${q ? 'Ningún perfume con ese nombre.' : 'Sin ventas en este periodo.'}</div>`;
 
-  // Tallas por género (solo decants)
+  // Tallas por género (solo decants). Siempre con todos los tamaños, aunque
+  // arriba se elija uno: la columna elegida se marca.
   const tallasWrap = document.getElementById('mov-tallas-wrap');
   tallasWrap.hidden = movTipo === 'completo';
   if (!tallasWrap.hidden) {
-    const t = tallasPorGenero(enPeriodo);
-    const filas = generos.filter(g => !movGenero || g === movGenero);
-    document.getElementById('mov-tallas').innerHTML = `<table class="tallas-tabla">
-      <thead><tr><th></th><th>2 ml</th><th>3 ml</th><th>5 ml</th><th>10 ml</th><th>30 ml</th></tr></thead>
+    const t = tallasPorGenero(filtrarPiezas(piezasTodas, { desde: periodoDesde, tipo: movTipo }));
+    const filas = [...GENEROS, SIN_GENERO].filter(g => (!movGenero || g === movGenero || (sumaUnisex && g === 'Unisex'))
+      && TALLAS_DECANT.some(k => t[g][k]));
+    document.getElementById('mov-tallas').innerHTML = filas.length ? `<table class="tallas-tabla">
+      <thead><tr><th></th>${TALLAS_DECANT.map(k => `<th class="${k === talla ? 'sel' : ''}">${k} ml</th>`).join('')}<th>Total</th></tr></thead>
       <tbody>${filas.map(g => {
-        const vals = [2, 3, 5, 10, 30].map(k => t[g][k]);
+        const vals = TALLAS_DECANT.map(k => t[g][k]);
         const max = Math.max(...vals);
-        return `<tr><td>${ETIQ_GEN[g]}</td>${vals.map(v => `<td class="${v && v === max ? 'max' : ''}">${v || '—'}</td>`).join('')}</tr>`;
-      }).join('')}</tbody></table>`;
+        const suma = vals.reduce((a, b) => a + b, 0);
+        return `<tr><td>${ETIQ_GEN[g]}</td>${vals.map((v, i) => `<td class="${v && v === max ? 'max' : ''}${TALLAS_DECANT[i] === talla ? ' sel' : ''}" title="${suma ? Math.round((v / suma) * 100) : 0}% de sus decants">${v || '—'}</td>`).join('')}<td class="tot">${suma}</td></tr>`;
+      }).join('')}</tbody></table>` : '<div class="dec-vacio">Sin decants en este periodo.</div>';
   }
+
+  // Observaciones: lo que vale la pena notar con estos mismos filtros.
+  const antGen = ant ? filtrarPiezas(piezasTodas, { ...ant, tipo: movTipo, ml: talla, genero: movGenero, conUnisex: sumaUnisex }) : null;
+  const obs = observaciones(piezasGen, { anteriores: antGen });
+  document.getElementById('mov-obs').innerHTML = obs.length ? `<h4><span><i class="bi bi-lightbulb" style="color:var(--accent)"></i> Observaciones</span></h4>
+    <ul class="mov-obs-lista">${obs.map(o => `<li><i class="bi ${o.icono}" aria-hidden="true"></i><span>${escHtml(o.texto)}</span></li>`).join('')}</ul>` : '';
 
   // Día de la semana
   const dias = porDiaSemana(piezasGen);
@@ -284,15 +300,29 @@ function renderMovimiento() {
     </div>`).join('') : '<div class="dec-vacio">Sin ventas en este periodo.</div>';
 }
 
+/** "5 ml ×20 · 10 ml ×8": cuántos de cada tamaño, del que más al que menos. */
+function tallasDeFila(r) {
+  const t = Object.entries(r.porTalla || {}).sort((a, b) => b[1] - a[1] || a[0] - b[0]);
+  return t.length > 0 && r.tipo === 'decant'
+    ? `<span class="tallas-fila">${t.map(([k, n]) => `<span class="chip-talla">${k} ml <b>×${n}</b></span>`).join('')}</span>` : '';
+}
+
 document.addEventListener('click', e => {
-  const seg = e.target.closest('#mov-tipo button, #mov-genero button');
+  const seg = e.target.closest('#mov-tipo button, #mov-genero button, #mov-talla button');
   const card = e.target.closest('.gen-card');
   if (!seg && !card) return;
   if (seg && seg.closest('#mov-tipo')) movTipo = seg.dataset.v;
+  else if (seg && seg.closest('#mov-talla')) movTalla = Number(seg.dataset.v) || 0;
   else movGenero = card ? (movGenero === card.dataset.gen ? '' : card.dataset.gen) : seg.dataset.v;
   document.querySelectorAll('#mov-tipo button').forEach(b => b.classList.toggle('on', b.dataset.v === movTipo));
   document.querySelectorAll('#mov-genero button').forEach(b => b.classList.toggle('on', b.dataset.v === movGenero));
+  document.querySelectorAll('#mov-talla button').forEach(b => b.classList.toggle('on', (Number(b.dataset.v) || 0) === movTalla));
   abiertas.delete('mov');
+  renderMovimiento();
+});
+document.addEventListener('change', e => {
+  if (e.target.id !== 'mov-unisex') return;
+  movUnisex = e.target.checked;
   renderMovimiento();
 });
 document.addEventListener('input', e => {

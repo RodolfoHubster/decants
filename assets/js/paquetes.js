@@ -1,5 +1,6 @@
-import { db, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, onAuthStateChanged }
+import { db, collection, addDoc, getDocs, getDoc, doc, updateDoc, deleteDoc, onAuthStateChanged }
   from './firebase-config.js';
+import { analisisPaquete, relacionTipica, precioSugerido } from './costo-paquetes.js';
 import { renderSidebar } from '../../admin/sidebar.js';
 // deleteField directo del SDK (la misma versión que firebase-config): así no hay
 // que tocar firebase-config.js, que todas las páginas importan sin ?v=.
@@ -36,17 +37,24 @@ renderSidebar('paquetes');
 if (window.innerWidth <= 768) document.getElementById('menu-btn').style.display = 'flex';
 
 let paquetes = [], perfumes = [], imgMode = 'url';
+// Para el costo y la ganancia de cada paquete (costo-paquetes.js).
+let costosOp = {}, relacion = 3, perfumesPorId = new Map();
 let paqueteItems = []; // List of selected perfumes for the current package
 
 async function loadAll() {
-  const [pq, pf] = await Promise.all([
+  const [pq, pf, op] = await Promise.all([
     getDocs(collection(db, 'paquetes')),
-    getDocs(collection(db, 'perfumes'))
+    getDocs(collection(db, 'perfumes')),
+    getDoc(doc(db, 'config', 'costosOperativos')).catch(() => null),
   ]);
+  costosOp = op && op.exists() ? op.data() : {};
 
   perfumes = []; 
   pf.forEach(d => perfumes.push({ id: d.id, ...d.data() }));
   perfumes.sort((a, b) => a.nombre.localeCompare(b.nombre));
+
+  perfumesPorId = new Map(perfumes.map(p => [p.id, p]));
+  relacion = relacionTipica(perfumes);
 
   paquetes = [];
   pq.forEach(d => paquetes.push({ id: d.id, ...d.data() }));
@@ -145,6 +153,7 @@ function renderTable() {
         </div>
       </div>
       ${precios.length ? `<div class="pkg-precios">${precios.map(([ml, v]) => `<span class="pkg-precio">${ml} ml<b>$${v}</b></span>`).join('')}</div>` : ''}
+      ${p.esSorpresa ? '' : gananciaEnLista(p)}
       ${items.length ? `
       <details class="pkg-items">
         <summary><i class="bi bi-chevron-down"></i> Ver fragancias${nAgotados ? ` · <span style="color:#ef4444">${nAgotados} agotada${nAgotados > 1 ? 's' : ''}</span>` : ''}</summary>
@@ -384,7 +393,72 @@ window.removePerfumeFromPaquete = (idx) => {
   renderPaqueteItems();
 };
 
+// ── Costo y ganancia (costo-paquetes.js) ───────────────────────────
+const claseMargen = m => (m < 35 ? 'bajo' : m < 45 ? 'medio' : 'bueno');
+const escA = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+/** Una línea por paquete: "5 ml ganas $101 (53%)" y el aviso si algún costo no era confiable. */
+function gananciaEnLista(p) {
+  const a = analisisPaquete(p, perfumesPorId, { costosOp, relacion });
+  if (!a.tallas.length) return '';
+  const aviso = (a.dudosos.length
+    ? `<span class="pkg-dudoso" title="${escA(a.dudosos.map(d => `${d.nombre}: ${d.motivo}`).join('\n'))}"><i class="bi bi-exclamation-circle"></i> ${a.dudosos.length} costo${a.dudosos.length > 1 ? 's' : ''} estimado${a.dudosos.length > 1 ? 's' : ''}</span>` : '')
+    + (a.sinCosto.length
+    ? `<span class="pkg-dudoso" title="Se calculó con el promedio de los demás: ${escA(a.sinCosto.join(', '))}"><i class="bi bi-question-circle"></i> ${a.sinCosto.length} sin costo</span>` : '');
+  return `<div class="pkg-ganancia">${a.tallas.map(t => `<span class="pkg-gana ${claseMargen(t.margen)}" title="Te cuesta ≈ $${t.costo}${t.costoPeor > t.costo ? ` (hasta $${t.costoPeor} si eligen los más caros)` : ''} · sueltos saldrían $${t.sueltos} (${t.descuentoPct}% de descuento)">${t.talla} ml ganas <b>$${t.ganancia}</b> (${t.margen}%)</span>`).join('')}${aviso}</div>`;
+}
+
+/** En el formulario: cuánto cuesta, cuánto ganas y un precio sugerido, mientras lo armas. */
+function pintarAnalisisForm() {
+  const box = document.getElementById('pkg-analisis');
+  if (!box) return;
+  const pq = {
+    items: paqueteItems,
+    precios: { 3: +document.getElementById('px3').value || 0, 5: +document.getElementById('px5').value || 0, 10: +document.getElementById('px10').value || 0 },
+    esPersonalizable: document.getElementById('p-personalizable').checked,
+    maxSeleccion: +document.getElementById('p-max-sel').value || 3,
+    esSorpresa: !!document.getElementById('p-sorpresa')?.checked,
+  };
+  if (pq.esSorpresa || !paqueteItems.length) { box.innerHTML = ''; return; }
+  // Para sugerir precio también en los tamaños que aún están en 0.
+  const conPrecio = { ...pq, precios: { 3: pq.precios[3] || 1, 5: pq.precios[5] || 1, 10: pq.precios[10] || 1 } };
+  const a = analisisPaquete(conPrecio, perfumesPorId, { costosOp, relacion });
+  if (!a.tallas.length) { box.innerHTML = ''; return; }
+  const sinInsumos = !(+costosOp.botella || +costosOp.etiqueta || +costosOp.bolsa);
+  box.innerHTML = `<table class="pkg-tabla">
+    <thead><tr><th></th><th>Sueltos</th><th>Te cuesta</th><th>Tu precio</th><th>Ganas</th><th>Sugerido</th></tr></thead>
+    <tbody>${a.tallas.map(t => {
+      const precio = pq.precios[t.talla];
+      const gana = precio - t.costo;
+      const margen = precio ? Math.round((gana / precio) * 100) : 0;
+      const sug = precioSugerido(t);
+      return `<tr><td>${t.talla} ml</td><td>$${t.sueltos}</td>
+        <td>$${t.costo}${t.costoPeor > t.costo ? `<small> a $${t.costoPeor}</small>` : ''}</td>
+        <td>${precio ? `$${precio}<small> −${Math.round((1 - precio / t.sueltos) * 100)}%</small>` : '—'}</td>
+        <td class="${precio ? claseMargen(margen) : ''}">${precio ? `$${gana} (${margen}%)` : '—'}</td>
+        <td><button type="button" class="pkg-usar" data-talla="${t.talla}" data-precio="${sug}" title="Usar este precio">$${sug}</button></td></tr>`;
+    }).join('')}</tbody></table>
+    <p class="pkg-nota">Sugerido: lo que salen sueltos con ~18% de descuento, sin bajar de 40% de ganancia${a.n > 1 && pq.esPersonalizable ? ' aunque elijan los más caros' : ''}.
+      ${sinInsumos ? ' <b>Ojo:</b> no tienes capturados los insumos en Costos; el costo no los incluye.' : ''}
+      ${a.dudosos.length ? `<br><i class="bi bi-exclamation-circle"></i> Costo estimado (dato raro): ${a.dudosos.map(d => `<span title="${escA(d.motivo)}">${escA(d.nombre)}</span>`).join(', ')}.` : ''}
+      ${a.sinCosto.length ? `<br><i class="bi bi-question-circle"></i> Sin costo ni precio de 10 ml (se usó el promedio de los demás): ${escA(a.sinCosto.join(', '))}.` : ''}</p>`;
+}
+
+document.addEventListener('input', e => {
+  if (e.target.matches('#px3, #px5, #px10, #p-max-sel')) pintarAnalisisForm();
+});
+document.addEventListener('change', e => {
+  if (e.target.matches('#p-personalizable, #p-sorpresa')) pintarAnalisisForm();
+});
+document.addEventListener('click', e => {
+  const b = e.target.closest('.pkg-usar');
+  if (!b) return;
+  document.getElementById('px' + b.dataset.talla).value = b.dataset.precio;
+  pintarAnalisisForm();
+});
+
 function renderPaqueteItems() {
+  pintarAnalisisForm();
   const listEl = document.getElementById('paquete-items-list');
   const emptyEl = document.getElementById('empty-items');
   

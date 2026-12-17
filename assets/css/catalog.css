@@ -473,6 +473,10 @@ header {
 /* ============================================
    PRODUCT CARD
    ============================================ */
+/* En el celular, tocar un link o botón pintaba un recuadro azul (el resaltado
+   del navegador) sobre toda la tarjeta. Se quita en toda la tienda; en su lugar
+   cada cosa responde con su propio toque dorado (:active). */
+html { -webkit-tap-highlight-color: transparent; }
 .pcard {
   background: var(--bg2);
   border: 1px solid rgba(255,255,255,.07);
@@ -481,10 +485,20 @@ header {
   cursor: pointer;
   transition: transform .2s, box-shadow .2s, border-color .2s;
 }
-.pcard:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 20px 56px rgba(0,0,0,.6);
-  border-color: rgba(201,168,76,.25);
+/* Solo con mouse: en el celular el :hover se quedaba pegado después de tocar. */
+@media (hover: hover) {
+  .pcard:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 20px 56px rgba(0,0,0,.6);
+    border-color: rgba(201,168,76,.25);
+  }
+}
+/* Al tocar la tarjeta: se hunde un poco y se enciende el borde dorado.
+   Tocar la pestaña "Desde" o la bolsita no hunde la tarjeta entera. */
+.pcard:active:not(:has(.card-elige:active, .card-quick:active)) {
+  transform: scale(.985);
+  border-color: rgba(201,168,76,.45);
+  transition-duration: .08s;
 }
 
 /* Etiquetas de la foto: arriba el tipo y abajo el ahorro, a todo lo ancho.
@@ -524,7 +538,7 @@ header {
   position: relative;
 }
 .card-img img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s; }
-.pcard:hover .card-img img { transform: scale(1.05); }
+@media (hover: hover) { .pcard:hover .card-img img { transform: scale(1.05); } }
 
 .card-no-img {
   width: 100%; height: 100%;
@@ -561,7 +575,7 @@ header {
   transition: transform .15s, background .2s, color .2s, border-color .2s;
   -webkit-tap-highlight-color: transparent;
 }
-.card-quick:hover { transform: scale(1.08); border-color: #c9a84c; }
+@media (hover: hover) { .card-quick:hover { transform: scale(1.08); border-color: #c9a84c; } }
 .card-quick:active { transform: scale(.92); }
 .card-quick:focus-visible { outline: 2px solid #f3e3b5; outline-offset: 2px; }
 /* Ya eligió: la bolsita se enciende y late para decir "agrégalo". */
@@ -594,7 +608,9 @@ header {
 .card-elige .pro-tag { font-size: 9px; padding: 1px 5px; }
 .card-elige > .bi { font-size: 11px; color: #c9a84c; flex-shrink: 0; transition: transform .2s; }
 .card-elige[aria-expanded="true"] > .bi { transform: rotate(180deg); }
-.card-elige:hover, .card-elige[aria-expanded="true"] { border-color: rgba(201,168,76,.55); color: #ece6d8; }
+.card-elige[aria-expanded="true"] { border-color: rgba(201,168,76,.55); color: #ece6d8; }
+@media (hover: hover) { .card-elige:hover { border-color: rgba(201,168,76,.55); color: #ece6d8; } }
+.card-elige:active { background: rgba(201,168,76,.16); border-color: #c9a84c; }
 .card-elige.elegido { border-color: #c9a84c; background: rgba(201,168,76,.1); color: #ece6d8; }
 .ce-txt { display: flex; align-items: center; gap: 5px; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 .ce-color { width: 10px; height: 10px; flex-shrink: 0; border-radius: 50%; border: 1px solid rgba(255,255,255,.45); }
@@ -621,7 +637,8 @@ header {
 .ep-x { padding: 4px 6px; border: 0; background: none; color: #8a8478; font-size: 12px; cursor: pointer; }
 .ep-x:hover { color: #ece6d8; }
 .ep-op {
-  width: 100%; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 8px;
+  width: 100%; display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 8px;
+  -webkit-tap-highlight-color: transparent;
   padding: 11px 12px; border-radius: 11px; border: 1px solid transparent; background: none;
   color: #e6dfd0; font: inherit; font-size: 14px; text-align: left; cursor: pointer;
   transition: background .12s, border-color .12s;
@@ -629,6 +646,20 @@ header {
 .ep-op + .ep-op { margin-top: 2px; }
 .ep-op:hover, .ep-op:focus-visible { background: rgba(255,255,255,.06); outline: none; }
 .ep-op.sel { border-color: #c9a84c; background: rgba(201,168,76,.12); }
+.ep-op:active { background: rgba(201,168,76,.2); }
+/* Tocar un tamaño lo agrega: el renglón destella dorado antes de cerrar. */
+.ep-op.agregado { border-color: #c9a84c; background: rgba(201,168,76,.22); animation: ep-agregado .26s ease; }
+@keyframes ep-agregado { 0% { transform: scale(1); } 45% { transform: scale(.97); } 100% { transform: scale(1); } }
+.ep-mas {
+  width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center;
+  border: 1px solid rgba(201,168,76,.5); color: #c9a84c; font-size: 14px;
+  transition: background .12s, color .12s;
+}
+.ep-op:active .ep-mas, .ep-op.agregado .ep-mas { background: #c9a84c; color: #14120e; }
+.ep-llevas {
+  display: inline-block; padding: 1px 6px; border-radius: 99px; margin-left: 2px;
+  background: rgba(34,197,94,.16); color: #6ee7a0; font-size: 10.5px; font-weight: 700;
+}
 .ep-ml { display: flex; align-items: center; gap: 6px; font-weight: 600; }
 .ep-ahorro {
   display: inline-block; padding: 2px 7px; border-radius: 99px;
@@ -1273,6 +1304,23 @@ a.insp-card:hover .insp-ir i { transform: translateX(3px); }
 .cart-total-row span { color: var(--muted); font-size: 14px; }
 .cart-total-row strong, #cart-total { font-size: 18px; font-weight: 700; color: var(--gold); }
 .cart-disclaimer { font-size: 11px; color: var(--muted); line-height: 1.5; }
+
+/* Descuento por cantidad (descuento-cantidad.js): el empujón y el desglose. */
+.cart-promo {
+  padding: 10px 12px; border-radius: 12px;
+  border: 1px dashed rgba(201,168,76,.45); background: rgba(201,168,76,.06);
+}
+.cart-promo.logrado { border-style: solid; background: rgba(201,168,76,.11); }
+.cp-txt { display: flex; gap: 8px; align-items: flex-start; font-size: 13px; line-height: 1.35; color: #e6dfd0; }
+.cp-txt i { color: var(--gold); font-size: 15px; line-height: 1.15; }
+.cp-barra { height: 5px; margin-top: 8px; border-radius: 3px; background: rgba(255,255,255,.08); overflow: hidden; }
+.cp-barra span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #a8852f, var(--gold)); transition: width .35s ease; }
+#cart-desglose:empty, #cart-promo:empty { display: none; }
+.cart-sub-row { display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); padding: 1px 0; }
+.cart-sub-row.desc { color: #6ee7a0; font-weight: 600; }
+.promo-ficha { display: flex; align-items: center; gap: 6px; margin-top: 10px; font-size: 12.5px; color: var(--muted); }
+.promo-ficha i { color: var(--gold); }
+.promo-ficha[hidden] { display: none; }
 
 .btn-cart-wa {
   display: flex; align-items: center; justify-content: center;
