@@ -1,6 +1,7 @@
 import { db, collection, getDocs, doc, updateDoc, writeBatch, getDoc, setDoc } from './firebase-config.js';
 import { toast } from './toast.js';
 import { renderSidebar } from '../../admin/sidebar.js';
+import { tallaTexto } from './canasta.js';
 import { claveDirectorio, idCliente } from './clientes-util.js?v=5';
 import { aMs } from './alertas.js';
 
@@ -189,7 +190,7 @@ window.renderClientes = () => {
         dateTs: v.creadoEn || 0,
         dateStr: v.creadoEn ? new Date(v.creadoEn).toLocaleDateString('es-MX') : '—',
         title: v.perfumeNombre || 'Combo',
-        desc: `${v.cantidad||1}x ${v.talla||'—'}ml`,
+        desc: `${v.cantidad||1}x ${tallaTexto(v.talla)}`,
         price: ((+v.precio||0)*(+v.cantidad||1)),
         status: v.estado || 'pendiente'
       });

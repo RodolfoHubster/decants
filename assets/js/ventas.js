@@ -1,9 +1,10 @@
+import { indiceCatalogo, guardarCatalogo, leerCatalogo, nombreLimpio, tallaTexto, PRO_EXTRA } from './canasta.js';
 import { db, collection, addDoc, getDocs, doc, updateDoc, deleteDoc, writeBatch, getDoc, auth, onAuthStateChanged, serverTimestamp, increment }
   from './firebase-config.js';
 import { aMs } from './alertas.js';
 import { loteParaVenta } from './lotes.js?v=2';
 import { paraVenderEnPanel } from './sorpresa.js';
-import { renderSidebar } from '../../admin/sidebar.js';
+import { renderSidebar } from '../../admin/sidebar.js?v=2';
 import { toast } from './toast.js';
 import { indiceClientes, idCliente, sugerirClientes, buscarCliente, sumarEncargos } from './clientes-util.js?v=4';
 import { modoDeCanal, nombreTicketNuevo, resumenRenglones, totalPorTicket, validarRegistro, moverAlDia, esSellada, tieneCosto, precioAlSellar } from './registro-dia.js?v=4';
@@ -47,7 +48,7 @@ window.costoReforzada = 15; // default
 
 // ── Cargar datos ──────────────────────────────────────────────────────────────
 async function loadAll() {
-  const [vs, ps, pq, confSnap, blSnap, accSnap, encSnap] = await Promise.all([
+  const [vs, ps, pq, confSnap, blSnap, accSnap, encSnap, tiendaSnap] = await Promise.all([
     getDocs(collection(db, 'ventas')),
     getDocs(collection(db, 'perfumes')),
     getDocs(collection(db, 'paquetes')),
@@ -55,7 +56,8 @@ async function loadAll() {
     getDoc(doc(db, 'config', 'blacklist')).catch(() => null),
     getDocs(collection(db, 'accesorios')).catch(() => []),
     // encargos de perfume completo: sus clientes también se sugieren al registrar
-    getDocs(collection(db, 'ordenes_completos')).catch(() => null)
+    getDocs(collection(db, 'ordenes_completos')).catch(() => null),
+    getDoc(doc(db, 'config', 'tienda')).catch(() => null)
   ]);
   
   if (confSnap && confSnap.exists()) {
@@ -63,6 +65,8 @@ async function loadAll() {
   }
   
   window.blacklistCache = (blSnap && blSnap.exists()) ? blSnap.data().names || [] : [];
+  // La canasta avisa al ponerle nombre a un cliente, no hasta registrar.
+  try { localStorage.setItem('fitoListaNegra', JSON.stringify(window.blacklistCache)); } catch (e) { /* sin storage */ }
 
   perfumes = []; ps.forEach(d => perfumes.push({ id: d.id, ...d.data() }));
   perfumes.sort((a,b) => a.nombre.localeCompare(b.nombre));
@@ -80,6 +84,14 @@ async function loadAll() {
     }
   });
   window.accesoriosData.sort((a,b) => a.nombre.localeCompare(b.nombre));
+  // Los precios al día para cambiar tamaño o perfume desde la canasta.
+  const tienda = tiendaSnap && tiendaSnap.exists() ? tiendaSnap.data() : null;
+  const antes = leerCatalogo();
+  guardarCatalogo({
+    lista: indiceCatalogo({ perfumes, paquetes: window.paquetesData, accesorios: window.accesoriosData }),
+    proExtra: (tienda ? Number(tienda.reforzadaVenta) : antes?.proExtra) || PRO_EXTRA,
+    descuento: (tienda ? tienda.descuentoCantidad : antes?.descuento) || null,
+  });
 
   ventas = []; vs.forEach(d => {
     const data = d.data();
@@ -151,6 +163,9 @@ async function loadAll() {
       // Sort cart to group by client
       cart.sort((a,b) => (a.cartClientId || 1) - (b.cartClientId || 1));
       
+      let infoClientes = {};
+      try { infoClientes = JSON.parse(localStorage.getItem('posClientInfo') || '{}') || {}; } catch (e) { /* sin datos de cobro */ }
+
       cart.forEach((item) => {
         let isPaquete = false;
         if (window.paquetesData && window.paquetesData.find(x => x.id === item.id)) {
@@ -165,14 +180,18 @@ async function loadAll() {
            hhmm = ' a las ' + d.toLocaleTimeString('es-MX', {hour: '2-digit', minute:'2-digit'});
         }
         
-        let notaBase = `Venta: ${item.nombre} de ${item.ml}ml a $${item.precio}${hhmm}`;
+        const deLista = item.precioLista != null ? ` (normal $${item.precioLista})` : '';
+        let notaBase = `Venta: ${item.paqueteItems ? nombreLimpio(item) : item.nombre} ${/^\d+$/.test(item.ml) ? `de ${item.ml}ml` : `(${tallaTexto(item.ml).toLowerCase()})`} a $${item.precio}${deLista}${hhmm}`;
 
         const cid = item.cartClientId || 1;
         const names = JSON.parse(localStorage.getItem('posClientNames')||'{}');
         const clientName = names[cid] || `Cliente ${cid}`;
         
+        // Cómo pagó y si quedó a deber, puesto en "Cobrar" de la canasta.
+        const cobro = infoClientes[cid] || {};
+        const estadoCobro = cobro.estado === 'pendiente' ? 'pendiente' : 'pagada';
         if (cid !== lastCid) {
-          tidActual = crearTicket(clientName);
+          tidActual = crearTicket(clientName, { metodo: cobro.metodo || 'efectivo' });
           lastCid = cid;
         }
         
@@ -186,12 +205,14 @@ async function loadAll() {
             isReforzada = true;
           }
         }
+        // La canasta ya lo dice; adivinarlo por el precio fallaba si lo cambiabas a mano.
+        if (typeof item.reforzada === 'boolean') isReforzada = item.reforzada;
         
         const rid = ++batchRowCounter;
         const row = { 
           rid, perfumeId: item.id, talla: finalTalla, 
           cantidad: item.cant || 1, precio: item.precio, 
-          cliente: clientName, tid: tidActual, metodoPago: 'efectivo', estado: 'pagada', notas: notaBase,
+          cliente: clientName, tid: tidActual, metodoPago: cobro.metodo || 'efectivo', estado: estadoCobro, notas: notaBase,
           perfumeNombre: item.nombre || '', perfumeMarca: item.marca || '',
           canastaKey: claveCanasta(item),
           costoCompleto: item.costoCompleto,
@@ -232,8 +253,8 @@ async function loadAll() {
           
           const estadoWrap = tr.querySelector('.td-estado div');
           if(estadoWrap && estadoWrap._setValue) {
-            estadoWrap._setValue('pagada');
-            row.estado = 'pagada';
+            estadoWrap._setValue(estadoCobro);
+            row.estado = estadoCobro;
           }
           
           // Re-aplicar el precio y total porque onChange de _setValue podría haber sobreescrito el precio
@@ -658,7 +679,7 @@ window.renderTable = () => {
         <div style="display:flex; align-items:center;"><strong>${cleanName}</strong>${bundleBtn}</div>
         ${bundleInfo}
       </td>
-      <td><span class="badge-ml">${v.talla||'—'} ml × ${v.cantidad||1}</span></td>
+      <td><span class="badge-ml">${tallaTexto(v.talla)} × ${v.cantidad||1}</span></td>
       <td><strong>${total}</strong></td>
       <td>${v.cliente||'<span style="color:var(--text-faint)">—</span>'}</td>
       <td><span class="badge-canal ${canalClass[canal]}">${canalLabel[canal]||canal}</span></td>
@@ -774,7 +795,7 @@ window.renderJornadas = (fil) => {
             <div style="display:flex; align-items:center;"><strong>${cleanName}</strong>${bundleBtn}</div>
             ${bundleInfo}
           </td>
-          <td><span class="badge-ml">${v.talla||'—'} ml × ${v.cantidad||1}</span></td>
+          <td><span class="badge-ml">${tallaTexto(v.talla)} × ${v.cantidad||1}</span></td>
           <td><strong>${total}</strong></td>
           <td>${v.cliente||'<span style="color:var(--text-faint)">—</span>'}</td>
           <td style="font-size:12px; color:var(--text-muted);">${metodoMap[metodo]||metodo}</td>

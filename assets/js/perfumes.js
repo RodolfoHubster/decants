@@ -1,14 +1,14 @@
 import { db, collection, addDoc, getDocs, getDoc, doc, updateDoc, deleteDoc, onAuthStateChanged }
   from './firebase-config.js';
 import { paraVenderEnPanel } from './sorpresa.js';
-import { renderSidebar } from '../../admin/sidebar.js';
+import { renderSidebar } from '../../admin/sidebar.js?v=2';
 import { auth } from './firebase-config.js';
 import '../../admin/auth-guard.js';
 import { imgThumb, imgCard } from './cloudinary.js';
 import { precargarImagen } from './imagenes.js';
 import { buildSelectOptions } from './filtros-config.js';
 import { toast } from './toast.js';
-import { sugiereNuevoCliente, siguienteClienteId, nombreCliente } from './pos-cliente.js';
+import { indiceCatalogo, guardarCatalogo, opcionesDe as tamanosDe, admitePro, itemDe, etiquetaMl, ESPECIALES, PRO_EXTRA } from './canasta.js';
 import { construirPrompt, parsearRespuesta, emparejarOpcion } from './ia-perfume.js';
 import { buscarEnCatalogo, armarInspirado, etiquetaCatalogo, agotadoBasico } from './inspirado.js?v=2';
 import { ATAJOS, FILTROS_VACIOS, filtrarPerfumes, contarAtajos, cuantosActivos, ordenarPerfumes, restaurarFiltros, ordenarPorBusqueda } from './filtros-perfumes.js?v=2';
@@ -44,82 +44,6 @@ let tiposData    = [];
 // Lo que la tienda vende de verdad (2 ml apagado, precio del PRO): el texto y
 // la imagen de un perfume dicen lo mismo que la tienda.
 let tiendaCfg = { disable2ml: false, proExtra: 0, tallasApagadas: [], proApagados: {} };
-// ── Definir addToPosCart para la vista POS Rápido ──
-function leerCanasta() {
-  try { return JSON.parse(localStorage.getItem('posCart') || '[]'); }
-  catch(e){ return []; }  // canasta corrupta en localStorage: se arranca vacía
-}
-
-function leerNombresCliente() {
-  try { return JSON.parse(localStorage.getItem('posClientNames') || '{}'); }
-  catch(e){ return {}; }
-}
-
-/**
- * Pregunta de quién es el perfume cuando ya pasó un rato desde el último
- * movimiento. En sobre ruedas se atiende, se arma el decant y se olvida pulsar
- * "siguiente cliente": sin esto la venta del que llega después cae en el ticket
- * del anterior.
- */
-async function resolverClienteDestino(cart) {
-  if (cart.length === 0) {
-    localStorage.setItem('posClientId', '1');
-    return 1;
-  }
-  const actual = parseInt(localStorage.getItem('posClientId') || '1');
-  if (!sugiereNuevoCliente(cart, actual, Date.now())) return actual;
-
-  const nombres    = leerNombresCliente();
-  const nombreAct  = nombreCliente(nombres, actual);
-  const siguiente  = siguienteClienteId(cart, actual);
-
-  const res = await Swal.fire({
-    title: '¿De quién es?',
-    html: `Pasó un rato desde el último decant de <b>${nombreAct}</b>.`,
-    icon: 'question',
-    showCancelButton: true,
-    confirmButtonText: 'Cliente nuevo',
-    cancelButtonText: `Sigue ${nombreAct}`,
-    confirmButtonColor: '#c9a84c',
-    reverseButtons: true,
-    allowOutsideClick: false
-  });
-
-  if (res.isConfirmed) {
-    localStorage.setItem('posClientId', String(siguiente));
-    return siguiente;
-  }
-  return actual;
-}
-
-window.addToPosCart = async (item) => {
-  const cart = leerCanasta();
-  const cid  = await resolverClienteDestino(cart);
-  item.cartClientId = cid;
-
-  // Only merge if same perfume+ml AND same client
-  // Solo se fusiona si es exactamente lo mismo: mismo perfume, talla, cliente,
-  // PRECIO y contenido de combo. Antes un 5 ml a $90 y otro a $105 (travel, o
-  // un combo con otra selección) se juntaban como 2 × $90.
-  const mismoCombo = (a, b) => JSON.stringify(a || null) === JSON.stringify(b || null);
-  const extItem = cart.find(x => x.id === item.id && x.ml === item.ml && (x.cartClientId || 1) === cid
-    && Number(x.precio) === Number(item.precio) && (x.nombre || '') === (item.nombre || '')
-    && mismoCombo(x.paqueteItems, item.paqueteItems));
-  if (extItem) {
-    extItem.cant = (extItem.cant || 0) + 1;
-    extItem.addedAt = Date.now();
-  } else {
-    item.cant = item.cant || 1;
-    item.addedAt = Date.now();
-    cart.push(item);
-  }
-  localStorage.setItem('posCart', JSON.stringify(cart));
-  if (window.renderPosCart) window.renderPosCart();
-
-  // Decir SIEMPRE a quién se le cargó, para no tener que abrir la canasta.
-  toast(`Agregado a ${nombreCliente(leerNombresCliente(), cid)}`, 'success');
-};
-
 let tableSortCol = null;
 let tableSortDir = 'asc';
 
@@ -138,6 +62,14 @@ function initFiltrosSelects() {
     tiposData.map(t => `<option value="${t.nombre}">${t.emoji ? t.emoji + ' ' : ''}${t.nombre}</option>`).join('');
 }
 
+/** Le deja a la canasta los precios al día, para cambiar tamaño o perfume desde ella. */
+function pasarACanasta() {
+  guardarCatalogo({
+    lista: indiceCatalogo({ perfumes, paquetes: window.paquetesData || [], accesorios: perfumes.filter(p => p.isAccesorio) }),
+    proExtra: tiendaCfg.proExtra || PRO_EXTRA, descuento: tiendaCfg.descuento || null,
+  });
+}
+
 async function loadAll() {
   const [ps, cs, ms, fs, ts, pq, accSnap] = await Promise.all([
     getDocs(collection(db, 'perfumes')),
@@ -152,6 +84,7 @@ async function loadAll() {
       tiendaCfg = {
         disable2ml: !!t.disable2ml, proExtra: Number(t.reforzadaVenta) || 0,
         tallasApagadas: Array.isArray(t.tallasApagadas) ? t.tallasApagadas : [], proApagados: t.proApagados || {},
+        descuento: t.descuentoCantidad || null,
       };
     }).catch(() => {})
   ]);
@@ -196,6 +129,8 @@ async function loadAll() {
   window.paquetesData = [];
   // Sorpresa (Calaverita) = elegir 1 del caldero al registrarla (sorpresa.js).
   pq.forEach(d => window.paquetesData.push(paraVenderEnPanel({ id: d.id, ...d.data(), isPaquete: true })));
+
+  pasarACanasta();
 
   const cOpts = cats.map(c => `<option>${c.nombre}</option>`).join('');
   document.getElementById('f-cat').innerHTML   = `<option value="">Todas las categorías</option>${cOpts}`;
@@ -621,6 +556,7 @@ function abrirEditorPrecio(pastilla) {
     try {
       // Ruta puntual: sólo esta talla.
       await updateDoc(doc(db, 'perfumes', id), { [`precios.${ml}`]: nuevo });
+      setTimeout(pasarACanasta);  // ya con el precio nuevo en memoria
 
       // Mantener en memoria lo mismo que quedó en la base.
       const p = perfumes.find(x => x.id === id);
@@ -690,65 +626,61 @@ window.openPosItemModal = (id) => {
   const btnImg = document.getElementById('btn-img-pos');
   if (btnImg) btnImg.hidden = isPaquete || !!p.isAccesorio;
   
-  const btnContainer = document.getElementById('pos-m-precios');
-  btnContainer.innerHTML = '';
-  const pr = p.precios || {};
-  const available = Object.entries(pr).filter(([,v])=>+v>0);
-  
-  if(available.length === 0) {
-    if (p.isAccesorio) {
-      btnContainer.innerHTML = `<button class="btn btn-outline" style="width:100%;justify-content:space-between;padding:14px 20px;font-size:16px;border-radius:12px;border-color:var(--border);" onclick="fastAddToCart('${p.id}', '1 ud', ${p.precio || 0})">
-        <div style="display:flex;align-items:center;">
-          <span style="font-weight:600">1 ud</span>
-        </div>
-        <span style="color:var(--accent);font-weight:700">$${p.precio || 0}</span>
-      </button>`;
-    } else {
-      btnContainer.innerHTML = '<div style="color:var(--text-muted);font-size:13px;text-align:center;padding:10px">No hay precios configurados</div>';
-    }
-  } else {
-    available.forEach(([ml, precio]) => {
-      let savingHtml = '';
-      let crossHtml = '';
-      if (isPaquete) {
-        const sv = window.calcSavingsAdmin(p, ml);
-        if (sv.saving > 0) {
-          savingHtml = `<div style="font-size:11px;color:#000;background:var(--accent);padding:2px 6px;border-radius:4px;font-weight:700;margin-left:8px;">Ahorras $${sv.saving}</div>`;
-        }
-        if (sv.original > 0) {
-          crossHtml = `<del style="opacity:0.6;font-size:0.85em;margin-right:6px;font-weight:normal;">$${sv.original}</del>`;
-        }
-      }
-      btnContainer.innerHTML += `<button class="btn btn-outline" style="width:100%;justify-content:space-between;padding:14px 20px;font-size:16px;border-radius:12px;border-color:var(--border);" onclick="fastAddToCart('${p.id}', '${ml}', ${precio})">
-        <div style="display:flex;align-items:center;">
-          <span style="font-weight:600">${isPaquete ? 'Paquete ' : ''}${ml}${p.isAccesorio ? 'ml' : 'ml'}</span>
-          ${savingHtml}
-        </div>
-        <span style="color:var(--accent);font-weight:700">${crossHtml}$${precio}</span>
-      </button>`;
-    });
-  }
-
-  // Add Completo and Resto for regular perfumes
-  if (!isPaquete && !p.isAccesorio) {
-    btnContainer.innerHTML += `
-      <div style="width:100%; height:1px; background:var(--border); margin:10px 0;"></div>
-      <button class="btn btn-outline" style="width:100%;justify-content:space-between;padding:14px 20px;font-size:16px;border-radius:12px;border-color:var(--border);" onclick="askCustomPriceAndAddToCart('${p.id}', 'Resto')">
-        <div style="display:flex;align-items:center;">
-          <span style="font-weight:600">Resto de Botella (Usada) 🍾</span>
-        </div>
-        <i class="bi bi-pencil" style="font-size:14px;color:var(--text-muted)"></i>
-      </button>
-      <button class="btn btn-outline" style="width:100%;justify-content:space-between;padding:14px 20px;font-size:16px;border-radius:12px;border-color:var(--border);margin-top:10px;" onclick="askCustomPriceAndAddToCart('${p.id}', 'Completo')">
-        <div style="display:flex;align-items:center;">
-          <span style="font-weight:600">Botella Sellada 🍾</span>
-        </div>
-        <i class="bi bi-pencil" style="font-size:14px;color:var(--text-muted)"></i>
-      </button>
-    `;
-  }
+  pintarOpcionesPos();
   document.getElementById('modal-pos').classList.add('open');
 };
+
+/** El perfume abierto, como lo entiende la canasta (aunque esté archivado). */
+function productoPos() {
+  const pq = (window.paquetesData || []).find(x => x.id === currentPosId);
+  const p = pq || perfumes.find(x => x.id === currentPosId);
+  if (!p) return null;
+  const suelto = [{ ...p, archivado: false, activo: true }];
+  return indiceCatalogo(pq ? { paquetes: suelto } : p.isAccesorio ? { accesorios: suelto } : { perfumes: suelto })[0] || null;
+}
+
+function pintarOpcionesPos() {
+  const cont = document.getElementById('pos-m-precios');
+  const prod = productoPos();
+  if (!cont || !prod) return;
+  const extra = tiendaCfg.proExtra || PRO_EXTRA;
+  const pq = prod.tipo === 'paquete' ? window.paquetesData.find(x => x.id === currentPosId) : null;
+  const ops = tamanosDe(prod);
+  const quien = window.canasta?.clienteActual();
+  const botones = ops.map(o => {
+    const sv = pq ? window.calcSavingsAdmin(pq, o.ml) : null;
+    return `<button type="button" data-ml="${o.ml}"><b>${etiquetaMl(o.ml)}</b>$${o.precio}${sv && sv.saving > 0 ? `<br><small>Ahorra $${sv.saving}</small>` : ''}</button>`
+      + (admitePro(prod, o.ml) ? `<button type="button" data-ml="${o.ml}" data-pro="1"><b>${etiquetaMl(o.ml)} PRO</b>$${o.precio + extra}</button>` : '');
+  }).join('');
+  cont.innerHTML = `${quien ? `<div class="pos-para"><span>Para <b id="pos-para-quien"></b>${quien.piezas ? ` · lleva $${quien.total}` : ''}</span>
+      ${quien.piezas ? '<button type="button" class="cn-btn" data-nuevo><i class="bi bi-person-plus"></i> Otro cliente</button>' : ''}</div>` : ''}
+    <div class="cn-tams">${botones}${prod.tipo === 'perfume' ? ESPECIALES.map(e => `<button type="button" data-ml="${e}"><b>${etiquetaMl(e)}</b>Tú pones el precio</button>`).join('') : ''}</div>
+    ${ops.length ? '' : '<p class="cn-vacio">No tiene precios configurados.</p>'}`;
+  const nom = document.getElementById('pos-para-quien');
+  if (nom) nom.textContent = quien.nombre;
+}
+
+document.getElementById('pos-m-precios')?.addEventListener('click', async e => {
+  if (e.target.closest('[data-nuevo]')) { window.canasta.siguienteCliente(); pintarOpcionesPos(); return; }
+  const b = e.target.closest('[data-ml]');
+  const prod = productoPos();
+  if (!b || !prod) return;
+  const extra = tiendaCfg.proExtra || PRO_EXTRA;
+  const ml = b.dataset.ml;
+  let item;
+  if (ESPECIALES.includes(ml)) {
+    const r = await window.canasta.pedirPrecioEspecial({ ml, nombre: prod.nombre, precio: ml === 'Completo' ? (prod.sellada || '') : '' });
+    if (!r) return;
+    item = { ...itemDe(prod, ml, { extra }), precio: r.precio };
+    if (ml === 'Completo') { delete item.loteId; if (r.costo !== '') item.costoCompleto = Number(r.costo); }
+  } else {
+    const elegidos = prod.elegir ? await window.canasta.elegirDelPaquete(prod) : null;
+    if (prod.elegir && !elegidos) return;
+    item = itemDe(prod, ml, { pro: b.dataset.pro === '1', extra, elegidos });
+  }
+  window.closePosModal();
+  await window.addToPosCart(item);
+});
 
 window.copyPosPrices = () => {
   if (!currentPosId) return;
@@ -789,199 +721,6 @@ window.imagenPos = () => { if (currentPosId) window.imagenPerfume(currentPosId);
 window.closePosModal = () => {
   currentPosId = null;
   document.getElementById('modal-pos').classList.remove('open');
-};
-
-window.askCustomPriceAndAddToCart = async (id, talla) => {
-  const result = await Swal.fire({
-    title: `Precio para ${talla}`,
-    html: `
-      <div style="font-size: 14px; color: var(--text-muted); margin-bottom: 15px;">Ingresa el precio de venta ($MXN)</div>
-      <input id="swal-custom-price" type="number" class="form-control" placeholder="Ej. 1500" style="text-align:center; font-size: 18px; padding: 12px; border-radius: 8px; width: 80%; margin: 0 auto; display: block; border: 1px solid var(--border); background: var(--bg-dark); color: var(--text-primary); outline: none;">
-    `,
-    showCancelButton: true,
-    confirmButtonText: 'Añadir',
-    cancelButtonText: 'Cancelar',
-    confirmButtonColor: 'var(--accent)',
-    cancelButtonColor: 'var(--bg-card2)',
-    background: 'var(--bg-card)',
-    color: 'var(--text-primary)',
-    didOpen: () => {
-      document.querySelector('.swal2-container').style.zIndex = '99999';
-      document.getElementById('swal-custom-price').focus();
-    },
-    preConfirm: () => {
-      const val = document.getElementById('swal-custom-price').value;
-      if (!val || isNaN(val) || Number(val) < 0) {
-        Swal.showValidationMessage('Debes ingresar un precio válido');
-        return false;
-      }
-      return val;
-    }
-  });
-
-  if (result.isConfirmed) {
-    const precioStr = result.value;
-    let costo = null;
-    if (talla === 'Completo') {
-      const resCosto = await Swal.fire({
-        title: `Costo de Adquisición (Opcional)`,
-        html: `
-          <div style="font-size: 14px; color: var(--text-muted); margin-bottom: 15px;">¿Cuánto te costó la botella? ($MXN)</div>
-          <input id="swal-custom-costo" type="number" class="form-control" placeholder="Ej. 1000" style="text-align:center; font-size: 18px; padding: 12px; border-radius: 8px; width: 80%; margin: 0 auto; display: block; border: 1px solid var(--border); background: var(--bg-dark); color: var(--text-primary); outline: none;">
-        `,
-        showCancelButton: true,
-        confirmButtonText: 'Guardar',
-        cancelButtonText: 'Omitir',
-        confirmButtonColor: 'var(--accent)',
-        cancelButtonColor: 'var(--bg-card2)',
-        background: 'var(--bg-card)',
-        color: 'var(--text-primary)',
-        didOpen: () => {
-          document.querySelector('.swal2-container').style.zIndex = '99999';
-          document.getElementById('swal-custom-costo').focus();
-        },
-        preConfirm: () => {
-          return document.getElementById('swal-custom-costo').value;
-        }
-      });
-      if (resCosto.isConfirmed && resCosto.value && !isNaN(resCosto.value) && Number(resCosto.value) >= 0) {
-        costo = Number(resCosto.value);
-      }
-    }
-    
-    // We add it to cart
-    let p = perfumes.find(x => x.id === id);
-    if (!p) return;
-    
-    if (window.addToPosCart) {
-      const itemData = {
-        id: p.id,
-        nombre: p.nombre,
-        marca: p.marca || '',
-        imagen: p.imagen || '',
-        ml: talla,
-        precio: Number(precioStr),
-        cant: 1,
-        isPaquete: false,
-        isReforzada: false
-      };
-      if (costo !== null) {
-        itemData.costoCompleto = costo;
-      }
-      window.closePosModal();
-      await window.addToPosCart(itemData);
-    }
-  }
-};
-
-window.fastAddToCart = async (id, ml, precio) => {
-  let p = perfumes.find(x => x.id === id);
-  let isPaquete = false;
-  if (!p && window.paquetesData) {
-    p = window.paquetesData.find(x => x.id === id);
-    if (p) isPaquete = true;
-  }
-  if(!p) return;
-
-  let finalNombre = p.nombre;
-  let finalMarca = isPaquete ? 'Combos Fitoscents' : (p.marca || '');
-  let finalPrecio = precio;
-  let finalMl = String(ml);
-
-  // Check if it's a decant size (like 5, 10, Paquete 10)
-  const mlNum = parseInt(finalMl.replace('Paquete ', ''));
-  if (!p.isAccesorio && (mlNum === 5 || mlNum === 10)) {
-    const result = await Swal.fire({
-      title: '¿Añadir en Travel Spray?',
-      text: 'Se sumarán $15 al precio final.',
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonText: 'Sí, es Travel (+ $15)',
-      cancelButtonText: 'No, envase normal',
-      confirmButtonColor: 'var(--accent)',
-      cancelButtonColor: 'var(--bg-card2)',
-      background: 'var(--bg-card)',
-      color: 'var(--text-primary)',
-      didOpen: () => {
-        document.querySelector('.swal2-container').style.zIndex = '99999';
-      }
-    });
-    if (result.isConfirmed) {
-      finalPrecio += 15;
-      finalNombre += ' (Travel)';
-      // also pass a flag if needed, but for now we append to name and price
-    }
-  }
-
-  const finishAdd = async (nombre, pItems = null) => {
-    if(window.addToPosCart) {
-      if(window.closePosModal) window.closePosModal();
-      await window.addToPosCart({
-        id: p.id,
-        nombre: nombre,
-        marca: finalMarca,
-        imagen: p.imagen || '',
-        ml: finalMl,
-        precio: finalPrecio,
-        cant: 1,
-        loteId: p.loteActivo || null,
-        paqueteItems: pItems
-      });
-    }
-  };
-
-  if (isPaquete && p.esPersonalizable) {
-    if (window.openPackageSelectionModal) {
-      window.openPackageSelectionModal(p, (selecciones) => {
-        if (selecciones && Array.isArray(selecciones)) {
-          const names = selecciones.map(x => x.nombre).join(', ');
-          finishAdd(finalNombre + ` [${names}]`, selecciones);
-        } else if (selecciones) {
-          finishAdd(finalNombre + ` [${selecciones}]`);
-        }
-      }, ml);
-    } else {
-      const selecciones = prompt(`Este paquete requiere ${p.maxSeleccion || 3} perfumes.\\nEscribe aquí los perfumes elegidos (se añadirán al carrito):`, "");
-      if (selecciones) finishAdd(finalNombre + ` [${selecciones}]`);
-    }
-  } else {
-    finishAdd(finalNombre);
-  }
-};
-
-window.promptAddPos = (id) => {
-  const p = perfumes.find(x => x.id === id);
-  if(!p) return;
-  const pr = p.precios || {};
-  const available = Object.entries(pr).filter(([,v])=>+v>0);
-  if(available.length === 0) {
-    if(window.showToast) window.showToast('No tiene precios configurados', 'error');
-    return;
-  }
-  let ml = available[0][0];
-  let precio = available[0][1];
-  
-  if(available.length > 1) {
-    const opts = available.map(x => `${x[0]}ml ($${x[1]})`).join(' | ');
-    const res = prompt(`Selecciona ML para ${p.nombre}:\nOpciones: ${opts}\nEscribe solo el número (ej: ${ml})`, ml);
-    if(!res) return;
-    ml = res;
-    precio = pr[ml] || 0;
-  }
-  if(precio == 0) return;
-
-  if(window.addToPosCart) {
-    window.addToPosCart({
-      id: p.id,
-      nombre: p.nombre,
-      marca: p.marca || '',
-      imagen: p.imagen || '',
-      ml: ml,
-      precio: precio,
-      cant: 1,
-      loteId: p.loteActivo || null
-    });
-  }
 };
 
 /**
@@ -1624,71 +1363,3 @@ window.importarPrecios = () => elegirArchivo({ perfumes: () => perfumes, alGuard
 onAuthStateChanged(auth, user => {
   if (user) loadAll();
 });
-
-window.openPackageSelectionModal = (p, onComplete, selectedMl = null) => {
-  const overlay = document.createElement('div');
-  overlay.className = 'modal-overlay open';
-  overlay.style.zIndex = '99999';
-  
-  const max = p.maxSeleccion || 3;
-  const targetMl = selectedMl || p.ml || '5';
-  
-  let itemsHTML = (p.items||[]).map((i) => {
-    let pxStr = '';
-    let fullPerf = perfumes.find(x => x.id === i.id);
-    if (!fullPerf) fullPerf = perfumes.find(x => x.nombre === i.nombre);
-    if (fullPerf && fullPerf.precios && fullPerf.precios[targetMl]) {
-      pxStr = ` <span style="color:var(--text-faint); font-weight:normal; margin-left:auto; font-size:13px;">$${fullPerf.precios[targetMl]}</span>`;
-    }
-    return `
-    <label style="display:flex;align-items:center;gap:10px;padding:8px;background:var(--bg-card2);border-radius:8px;cursor:pointer;border:1px solid rgba(255,255,255,0.05)">
-      <input type="checkbox" class="pkg-custom-chk" value="${i.nombre}" data-id="${i.id}" data-max="${max}" style="width:18px;height:18px;accent-color:var(--gold)">
-      <span style="font-size:14px;color:var(--text-primary)">${i.nombre} <small style="color:var(--text-muted)">(${i.marca||''})</small></span>
-      ${pxStr}
-    </label>
-    `;
-  }).join('');
-
-  overlay.innerHTML = `
-    <div class="modal-box" style="max-width:400px">
-      <div class="modal-header">
-        <h3 style="margin:0;font-size:16px;color:var(--gold)"><i class="bi bi-box-seam"></i> ${p.nombre}</h3>
-        <button class="btn-icon close-pkg-modal"><i class="bi bi-x-lg"></i></button>
-      </div>
-      <div class="modal-body">
-        <p style="font-size:13px;color:var(--text-muted);margin-bottom:12px">Elige <strong>${max}</strong> perfumes de la lista:</p>
-        <div style="display:flex;flex-direction:column;gap:8px;max-height:300px;overflow-y:auto;padding-right:4px">
-          ${itemsHTML}
-        </div>
-      </div>
-      <div class="modal-footer" style="margin-top:16px;padding-top:16px;border-top:1px solid var(--border)">
-        <button class="btn btn-primary" id="btn-pkg-confirm" style="width:100%">Confirmar Selección</button>
-      </div>
-    </div>
-  `;
-  document.body.appendChild(overlay);
-
-  const checkboxes = overlay.querySelectorAll('.pkg-custom-chk');
-  checkboxes.forEach(chk => {
-    chk.addEventListener('change', () => {
-      const checked = overlay.querySelectorAll('.pkg-custom-chk:checked');
-      if (checked.length > max) {
-        chk.checked = false;
-        if(window.toast) toast(`Solo puedes elegir ${max}`, 'warning');
-      }
-    });
-  });
-
-  const close = () => overlay.remove();
-  overlay.querySelector('.close-pkg-modal').onclick = close;
-  overlay.querySelector('#btn-pkg-confirm').onclick = () => {
-    const checked = overlay.querySelectorAll('.pkg-custom-chk:checked');
-    if (checked.length < max) {
-      if(window.toast) toast(`Selecciona ${max} perfumes`, 'warning');
-      return;
-    }
-    const arr = Array.from(checked).map(c => ({ id: c.dataset.id, nombre: c.value }));
-    onComplete(arr);
-    close();
-  };
-};

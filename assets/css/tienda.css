@@ -604,6 +604,9 @@ html.bq-abierto, html.bq-abierto body { overflow:hidden; }
   width:100%; min-width:0;
 }
 .fbar-search input::placeholder { color:#555; }
+.fbar-search input::-webkit-search-cancel-button { filter:invert(1) opacity(.55); }
+/* Con menos de 16px el iPhone le hace zoom a la página al tocar la búsqueda. */
+@media (max-width:768px) { .fbar-search input { font-size:16px; } }
 .fbar-sort {
   height:40px; padding:0 10px;
   background:rgba(255,255,255,.05);
@@ -662,6 +665,7 @@ html.bq-abierto, html.bq-abierto body { overflow:hidden; }
   white-space:nowrap; cursor:pointer; flex-shrink:0;
   transition:all .18s;
 }
+a.fbar-tab { display:inline-flex; align-items:center; gap:4px; text-decoration:none; }
 .fbar-tab:hover { border-color:var(--gold-b); color:var(--text); }
 .fbar-tab.active {
   background:var(--gold-s);

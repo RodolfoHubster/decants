@@ -1,3 +1,4 @@
+import { cuidarTeclado } from './teclado.js';
 import { db, auth, collection, getDocs, query, where, onAuthStateChanged, doc, updateDoc, increment, getDoc, setDoc }
   from './firebase-config.js';
 import { addItem, decrementItem, removeItem, clearCart as pureCleart,
@@ -51,7 +52,7 @@ import { precargarImagen } from './imagenes.js';
 import { parsearFicha } from './ficha.js';
 import { significadoNota } from './notas-olfativas.js';
 import { resolverInspirado } from './inspirado.js?v=2';
-import { completoVisible, resumenCompleto, mensajeBuscaCompleto } from './completo-decant.js';
+import { completoVisible, resumenCompleto, mensajeBuscaCompleto, completoDesdeDecant } from './completo-decant.js?v=2';
 import { opcionesRapidas, precioDesde, eleccionCompleta, itemRapido } from './compra-rapida.js?v=3';
 import { CLAVE_DUENO, CLAVE_ULTIMO_DIA, diaLocal, debeContar } from './visitas.js';
 import { temporadaVigente, temporadaSimulada, paquetesDeTemporada, seleccionRequerida, ofreceTrucoOTrato, varianteModal, progresoScroll, datosTemporada, textosFranja, textosJuego } from './temporada.js?v=3';
@@ -858,6 +859,7 @@ window.onFilterChange = () => {
   activeFilters.marcas   = getChecked('marcas');
   updateFilterBtnBadge();
   renderGrid();
+  verDesdeElPrimero();
 };
 
 function getChecked(group) {
@@ -1706,7 +1708,21 @@ window.setG = btn => {
   document.querySelectorAll('.ftab').forEach(b => b.classList.remove('active'));
   btn.classList.add('active'); gF = btn.dataset.g || '';
   renderGrid();
+  verDesdeElPrimero();
 };
+
+/**
+ * Si ya habías bajado y cambias la búsqueda, la pestaña o el orden, la lista
+ * nueva empieza desde su primer perfume. Antes quedaba arriba, fuera de la
+ * pantalla: buscabas y parecía que no había nada.
+ */
+function verDesdeElPrimero() {
+  const g = document.getElementById('grid'), barra = document.querySelector('.filter-bar');
+  if (!g || !barra || g.getBoundingClientRect().top >= barra.getBoundingClientRect().bottom - 4) return;
+  document.getElementById('catalogo')?.scrollIntoView({ behavior: 'instant', block: 'start' });
+}
+document.getElementById('q')?.addEventListener('input', verDesdeElPrimero);
+document.getElementById('sort')?.addEventListener('change', verDesdeElPrimero);
 
 window.clearFilters = () => { clearAllFilters(); };
 
@@ -2054,8 +2070,9 @@ function pintarInspirado(p) {
 }
 
 /**
- * Botella completa del mismo perfume (completo-decant.js). Si la tienes ligada
- * a este decant (perfumes_completos.decantId), visible y no agotada: "También
+ * Botella completa del mismo perfume (completo-decant.js). Si la marcaste en
+ * "Todos mis perfumes" (`p.completo`) o tiene ficha ligada a este decant
+ * (perfumes_completos.decantId; esa manda), visible y no agotada: "También
  * lo tenemos completo" con su precio. Si no: "¿Lo buscas en botella
  * completa?", que te escribe por WhatsApp. Una consulta por perfume, y se
  * recuerda mientras la página siga abierta.
@@ -2086,14 +2103,17 @@ function pintarCompleto(p) {
     if (c) loTenemos(c); else preguntar();
     return;
   }
-  preguntar();
+  const marcado = completoDesdeDecant(p);
+  if (marcado) loTenemos(marcado); else preguntar();
   getDocs(query(collection(db, 'perfumes_completos'), where('decantId', '==', id)))
     .then(snap => {
-      const c = snap.docs.map(d => ({ id: d.id, ...d.data() })).find(completoVisible) || null;
+      const fichas = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      const c = fichas.length ? fichas.find(completoVisible) || null : marcado;
       completosPorDecant.set(id, c);
-      if (c && modalData?.id === id) loTenemos(c);
+      if (modalData?.id !== id || c === marcado) return;
+      if (c) loTenemos(c); else preguntar();
     })
-    .catch(() => completosPorDecant.set(id, null));
+    .catch(() => completosPorDecant.set(id, marcado));
 }
 
 window.toggleCustomPkgItem = (chk, maxSel) => {
@@ -2609,14 +2629,10 @@ document.addEventListener('click', e => {
 }, true);
 document.addEventListener('keydown', e => { if (e.key === 'Escape') cerrarElige(); });
 
-// Buscando en el celular: tocar "Desde", la bolsita o un tamaño no le quita el
-// foco a la búsqueda. Antes el teclado se bajaba, la pantalla cambiaba de alto
-// y el menú se cerraba solo: había que tocar dos veces.
-document.addEventListener('mousedown', e => {
-  const el = e.target instanceof Element ? e.target : null;
-  const activo = document.activeElement;
-  if (el && activo && activo.id === 'q' && el.closest('.card-elige, .card-quick, .elige-pop')) e.preventDefault();
-}, true);
+// La búsqueda se suelta al terminar de escribir. Antes se le guardaba el foco al
+// tocar "Desde" o un tamaño: si ya habías bajado el teclado, volvía a salir y la
+// página brincaba hasta la caja. El menú ya se acomoda solo si cambia el alto.
+cuidarTeclado('#q, .bq-input');
 
 // Al bajar el teclado o desplazarte, el menú sigue a su tarjeta; se cierra
 // solo si la tarjeta sale de la pantalla.

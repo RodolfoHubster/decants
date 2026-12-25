@@ -1,6 +1,7 @@
 import {
   concentracionDe, longevidadDe, proyeccionDe, datosDesdeDecant, decantQueCoincide,
   tallasDe, completoVisible, resumenCompleto, mensajeBuscaCompleto,
+  tamanoBotella, completoNuevo, tamanosDe, completoDesdeDecant, juntarCompletos, mensajeCompleto, esSuFicha,
 } from '../assets/js/completo-decant.js';
 
 const hawas = {
@@ -109,5 +110,55 @@ describe('lo que enseña la página del decant', () => {
   test('mensaje de WhatsApp', () => {
     expect(mensajeBuscaCompleto({ nombre: 'Hawas Ice', marca: 'Rasasi' }, 'https://fitoscents.com/producto.html?p=x'))
       .toBe('Hola! Vi el *Hawas Ice* de Rasasi en decant. ¿Lo tienes en botella completa? ¿Qué precio tiene? 🌸\nhttps://fitoscents.com/producto.html?p=x');
+  });
+});
+
+describe('marcar un decant como botella completa', () => {
+  const decant = (x = {}) => ({
+    id: 'k', nombre: 'Khamrah', marca: 'Lattafa', imagen: 'k.jpg', genero: 'Unisex', descripcion: 'Dulce y cálido.',
+    lotes: [{ id: 'a', tamano: 100 }], loteActivo: 'a', completo: { activo: true, tamanos: [100], precios: {}, disponibilidad: 'preguntar' }, ...x,
+  });
+
+  test('el tamaño sale de la botella en uso; una empezada se redondea a la medida de venta', () => {
+    expect(tamanoBotella({ lotes: [{ id: 'a', tamano: 50 }, { id: 'b', tamano: 200 }], loteActivo: 'b' })).toBe(200);
+    expect(tamanoBotella({ lotes: [{ id: 'a', tamano: 100 }, { id: 'b', tamano: 87 }], loteActivo: 'b' })).toBe(100);
+    expect(tamanoBotella({ lotes: [{ id: 'b', tamano: '87' }], loteActivo: 'b' })).toBe(90);
+    expect(tamanoBotella({ lotes: [{ id: 'b', tamano: 198 }] })).toBe(200);
+    expect(tamanoBotella({})).toBe(100);
+    expect(completoNuevo({})).toEqual({ activo: true, tamanos: [100], precios: {}, disponibilidad: 'preguntar' });
+  });
+
+  test('toma la foto y la descripción del decant, y sirve sin precio', () => {
+    const c = completoDesdeDecant(decant());
+    expect(c).toMatchObject({ id: 'k', decantId: 'k', nombre: 'Khamrah', imagen: 'k.jpg', descripcion: 'Dulce y cálido.', disponibilidad: 'preguntar' });
+    expect(tamanosDe(c)).toEqual([{ ml: 100, precio: null }]);
+    expect(resumenCompleto(c)).toEqual({ titulo: 'Botella de 100 ml', precio: '', entrega: 'Pregunta disponibilidad' });
+  });
+
+  test('sin marcar, archivado u oculto no sale', () => {
+    expect(completoDesdeDecant(decant({ completo: undefined }))).toBeNull();
+    expect(completoDesdeDecant(decant({ completo: { activo: false } }))).toBeNull();
+    expect(completoDesdeDecant(decant({ archivado: true }))).toBeNull();
+    expect(completoDesdeDecant(decant({ activo: false }))).toBeNull();
+  });
+
+  test('tamaños con y sin precio juntos', () => {
+    expect(tamanosDe({ tamanos: [200, 100], precios: { px100: 1500 } })).toEqual([{ ml: 100, precio: 1500 }, { ml: 200, precio: null }]);
+  });
+
+  test('con ficha propia no se repite, y si la ficha está oculta tampoco sale el decant', () => {
+    const ficha = { id: 'f', nombre: 'Khamrah', marca: 'Lattafa', decantId: 'k', disponibilidad: 'en-stock' };
+    const otro = decant({ id: 'z', nombre: 'Asad' });
+    expect(juntarCompletos([ficha], [decant(), otro]).map(c => c.id)).toEqual(['z', 'f']);
+    expect(juntarCompletos([{ ...ficha, activo: false }], [decant(), otro]).map(c => c.id)).toEqual(['z']);
+    expect(esSuFicha({ nombre: 'KHAMRAH', marca: 'lattafa', decantId: '' }, decant())).toBe(true);
+    expect(esSuFicha({ nombre: 'Khamrah', marca: 'Lattafa', decantId: 'otro' }, decant())).toBe(false);
+  });
+
+  test('el mensaje pregunta el precio solo si no lo pusiste', () => {
+    const c = completoDesdeDecant(decant());
+    expect(mensajeCompleto(c)).toBe('Hola! Me interesa la botella completa de 100 ml de *Khamrah* de Lattafa. ¿Está disponible y qué precio tiene? 🌸');
+    expect(mensajeCompleto({ ...c, precios: { px100: 1500 }, disponibilidad: 'en-stock' }))
+      .toBe('Hola! Me interesa comprar la botella completa de 100 ml de *Khamrah* de Lattafa (100 ml: $1,500). ¿Está disponible? 🌸');
   });
 });

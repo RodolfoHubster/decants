@@ -17,7 +17,7 @@
   <style>
     .pc-intro { font-size:12.5px; color:var(--text-muted); background:var(--accent-soft); border:1px solid var(--accent-border);
                 border-radius:8px; padding:8px 12px; margin:0 0 14px; }
-    .pc-intro i { color:var(--accent); }
+    .pc-intro i { color:var(--accent); margin-right:4px; }
     .pc-mas { margin-top:16px; border:1px solid var(--border); border-radius:10px; padding:0 14px; }
     .pc-mas summary { cursor:pointer; list-style:none; padding:14px 0; font-weight:600; display:flex; align-items:center; gap:8px; }
     .pc-mas summary::-webkit-details-marker { display:none; }
@@ -136,6 +136,34 @@
       .ent-zona-fila > input:first-child { grid-column:1 / -1; }
       .ent-pago { grid-template-columns:1fr; gap:4px; }
     }
+    /* Todos mis perfumes: un interruptor por perfume (completos-rapido.js) */
+    .pc-tabs { display:flex; gap:4px; padding:4px; border-radius:12px; background:var(--bg-card2); border:1px solid var(--border); overflow-x:auto; scrollbar-width:none; }
+    .pc-tabs button { flex:1 0 auto; min-height:36px; padding:0 14px; border:0; border-radius:9px; background:none; color:var(--text-muted); font:inherit; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; }
+    .pc-tabs button.on { background:var(--accent); color:#14110a; }
+    .page-body.solo-rapido .pc-fichas, .page-body.solo-rapido .filter-bar select, .page-body.solo-rapido .fbtn-filtros { display:none; }
+    .page-body:not(.solo-rapido) #rapido { display:none; }
+    .stock-badge.preguntar { background:var(--accent-soft); color:var(--accent); }
+    .cr-barra { display:flex; flex-wrap:wrap; gap:10px; align-items:center; justify-content:space-between; margin-bottom:12px; }
+    .cr-barra .cn-chips small { opacity:.7; font-weight:400; }
+    .cr-lista { display:grid; grid-template-columns:repeat(auto-fill, minmax(330px, 1fr)); gap:8px; align-items:start; }
+    .cr-fila { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:9px 12px; border:1px solid var(--border); border-radius:14px; background:var(--bg-card); }
+    .cr-fila.on { border-color:var(--accent-border); }
+    .cr-fila > img { width:44px; height:44px; border-radius:10px; object-fit:cover; background:var(--bg-card2); }
+    .cr-fila:not(.on) > img { opacity:.6; }
+    .cr-sw { width:50px; height:30px; flex:none; border:0; border-radius:99px; background:rgba(255,255,255,.14); position:relative; cursor:pointer; transition:background .15s; }
+    .cr-sw::after { content:''; position:absolute; top:3px; left:3px; width:24px; height:24px; border-radius:50%; background:#fff; transition:transform .15s; }
+    .cr-sw[aria-checked="true"] { background:var(--accent); }
+    .cr-sw[aria-checked="true"]::after { transform:translateX(20px); }
+    .cr-sw:focus-visible { outline:2px solid var(--accent); outline-offset:2px; }
+    .cr-det { width:100%; padding:4px 0 6px; border-top:1px solid var(--border); }
+    .cr-det > p { margin:12px 0 7px; font-size:12.5px; font-weight:600; color:var(--text-muted); }
+    .cr-det > p small { font-weight:400; }
+    .cr-det .cn-chips button { min-height:36px; padding:0 12px; font-size:12.5px; }
+    .cr-precios { display:grid; gap:8px; }
+    .cr-precios label { display:flex; align-items:center; gap:10px; margin:0; }
+    .cr-precios b { width:58px; font-size:13px; }
+    .cr-aviso { margin:0 0 12px; }
+    @media (max-width: 640px) { .cr-lista { grid-template-columns:minmax(0,1fr); } .pc-tabs { width:100%; } .pc-tabs button { padding:0 10px; } }
   </style>
 </head>
 <body>
@@ -152,12 +180,13 @@
         <button class="btn btn-primary" onclick="openModal()"><i class="bi bi-plus-lg"></i> Nuevo Perfume</button>
       </div>
     </div>
-    <div class="page-body">
+    <div class="page-body solo-rapido">
       <div class="filter-bar">
         <div class="search-input-wrap"><i class="bi bi-search"></i><input class="form-control" id="search" placeholder="Buscar perfume o marca..." oninput="renderTable()"></div>
-        <div style="display:flex;gap:4px;background:var(--bg-card2);padding:4px;border-radius:6px;border:1px solid var(--border)">
-          <button class="btn btn-sm btn-outline" id="btn-tab-activos" style="padding:4px 8px;font-size:12px;background:var(--accent);color:#000" onclick="setCatalogTab('activos')">Activos</button>
-          <button class="btn btn-sm btn-outline" id="btn-tab-archivados" style="padding:4px 8px;font-size:12px;opacity:0.7" onclick="setCatalogTab('archivados')">Archivados / Agotados</button>
+        <div class="pc-tabs" role="group" aria-label="Qué ver">
+          <button type="button" class="on" data-tab="rapido" aria-pressed="true" onclick="setCatalogTab('rapido')">Todos mis perfumes</button>
+          <button type="button" data-tab="activos" aria-pressed="false" onclick="setCatalogTab('activos')">Con ficha</button>
+          <button type="button" data-tab="archivados" aria-pressed="false" onclick="setCatalogTab('archivados')">Archivadas</button>
         </div>
         <select class="form-control" style="max-width:160px" id="f-genero" onchange="renderTable()"><option value="">Todos</option><option>Caballero</option><option>Dama</option><option>Unisex</option></select>
         <select class="form-control" style="max-width:180px" id="f-concentracion" onchange="renderTable()">
@@ -168,11 +197,13 @@
           <option value="">Toda disponibilidad</option>
           <option value="en-stock">En Stock</option>
           <option value="bajo-pedido">Bajo Pedido</option>
+          <option value="preguntar">Que pregunten</option>
           <option value="agotado">Agotado</option>
         </select>
       </div>
-      <div class="card">
-        <div class="card-header"><h5>Catálogo de Botellas Completas</h5><span class="badge badge-muted" id="count-label">0 perfumes</span></div>
+      <div id="rapido" data-esq="lista:8:60"></div>
+      <div class="card pc-fichas">
+        <div class="card-header"><h5>Botellas con ficha propia</h5><span class="badge badge-muted" id="count-label">0 perfumes</span></div>
         <div class="table-wrap">
           <table class="pc-tabla">
             <thead>
@@ -246,6 +277,7 @@
           <select class="form-control" id="p-disponibilidad" onchange="toggleTiempo()">
             <option value="en-stock">✅ En Stock</option>
             <option value="bajo-pedido">🕐 Bajo Pedido</option>
+            <option value="preguntar">💬 Que pregunten</option>
             <option value="agotado">❌ Agotado</option>
           </select>
         </div>
@@ -374,6 +406,6 @@
   </div>
 </div>
 <script src="https://widget.cloudinary.com/v2.0/global/all.js" type="text/javascript"></script>
-<script type="module" src="../assets/js/perfumes-completos.js?v=4.0"></script>
+<script type="module" src="../assets/js/perfumes-completos.js?v=4.1"></script>
 </body>
 </html>

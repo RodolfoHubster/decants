@@ -436,9 +436,9 @@ body.filtros-open { overflow: hidden; }
 }
 
 /* ── POS Drawer (Canasta) ─────────────────────────────────────────────────── */
-.pos-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(2px);z-index:9000;opacity:0;pointer-events:none;transition:opacity var(--transition)}
+.pos-overlay{position:fixed;inset:0;background:rgba(0,0,0,.6);backdrop-filter:blur(2px);z-index:900;opacity:0;pointer-events:none;transition:opacity var(--transition)}
 .pos-overlay.open{opacity:1;pointer-events:auto}
-.pos-drawer{position:fixed;top:0;right:0;bottom:0;width:100%;max-width:400px;background:var(--bg-card);border-left:1px solid var(--border);z-index:9010;display:flex;flex-direction:column;transform:translateX(100%);transition:transform var(--transition)}
+.pos-drawer{position:fixed;top:0;right:0;bottom:0;width:100%;max-width:400px;background:var(--bg-card);border-left:1px solid var(--border);z-index:910;display:flex;flex-direction:column;transform:translateX(100%);transition:transform var(--transition)}
 .pos-drawer.open{transform:translateX(0)}
 
 /* ── Admin POS Grid (Perfumes) ── */

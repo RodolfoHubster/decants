@@ -137,6 +137,9 @@
       font-family:'Poppins',sans-serif; width:100%;
     }
     .fbar-search input::placeholder { color:#555; }
+    .fbar-search input::-webkit-search-cancel-button { filter:invert(1) opacity(.55); }
+    /* Con menos de 16px el iPhone le hace zoom a la página al tocar la búsqueda. */
+    @media (max-width:768px) { .fbar-search input { font-size:16px !important; } }
     .fbar-select {
       height:40px; padding:0 10px;
       background:rgba(255,255,255,.05);
@@ -212,6 +215,7 @@
     .badge-stock.en-stock   { background:rgba(34,197,94,.12); color:#4ade80; border:1px solid rgba(34,197,94,.3); }
     .badge-stock.bajo-pedido{ background:rgba(251,191,36,.12); color:#fbbf24; border:1px solid rgba(251,191,36,.3); }
     .badge-stock.agotado    { background:rgba(239,68,68,.1);   color:#f87171; border:1px solid rgba(239,68,68,.25); }
+    .badge-stock.preguntar  { background:var(--gold-s); color:var(--gold); border:1px solid var(--gold-b); }
     .card-precios { font-size:12px; color:var(--muted); }
     .card-btn-wa {
       width:100%; margin-top:10px; padding:9px;
@@ -658,7 +662,7 @@
   <div class="fbar-inner">
     <div class="fbar-search">
       <i class="bi bi-search"></i>
-      <input id="q" placeholder="Buscar perfume o marca..." oninput="renderGrid()" autocomplete="off" aria-label="Buscar">
+      <input id="q" type="search" enterkeyhint="search" placeholder="Buscar perfume o marca..." oninput="renderGrid()" autocomplete="off" aria-label="Buscar">
     </div>
     <select class="fbar-select" id="f-genero" onchange="renderGrid()" aria-label="Género">
       <option value="">Todos los géneros</option>
@@ -670,6 +674,7 @@
       <option value="">Disponibilidad</option>
       <option value="en-stock">✅ En stock</option>
       <option value="bajo-pedido">🕐 Bajo pedido</option>
+      <option value="preguntar">💬 Pregunta disponibilidad</option>
     </select>
   </div>
 </div>
@@ -900,10 +905,13 @@
 
 <script type="module">
 import {
-  db, doc, setDoc, getDoc, increment, collection, getDocs, query, orderBy
+  db, doc, setDoc, getDoc, increment, collection, getDocs, query, where
 } from './assets/js/firebase-config.js';
 import { CLAVE_DUENO, CLAVE_ULTIMO_DIA, diaLocal, debeContar } from './assets/js/visitas.js';
-import { tallasDe } from './assets/js/completo-decant.js';
+import { tamanosDe, nombreTamanos, juntarCompletos, mensajeCompleto } from './assets/js/completo-decant.js?v=2';
+import { matchSearch, puntajeBusqueda } from './assets/js/search-engine.js?v=3';
+import { imgCard, imgModal } from './assets/js/cloudinary.js';
+import { cuidarTeclado } from './assets/js/teclado.js';
 import { configEntrega, entregaDe, textoCosto } from './assets/js/entregas.js';
 
 // Visitas: la misma cuenta que la tienda (una por persona al día, sin el dueño).
@@ -926,14 +934,15 @@ let cfgEntrega = configEntrega(undefined);
 // ── Cargar ────────────────────────────────────────────────
 async function load() {
   try {
-    const [snap, tienda] = await Promise.all([
-      getDocs(query(collection(db, 'perfumes_completos'), orderBy('nombre'))),
+    // Las fichas y los decants marcados en el panel ("Todos mis perfumes").
+    const [snap, marcados, tienda] = await Promise.all([
+      getDocs(collection(db, 'perfumes_completos')),
+      getDocs(query(collection(db, 'perfumes'), where('completo.activo', '==', true))),
       getDoc(doc(db, 'config', 'tienda')).catch(() => null),
     ]);
     if (tienda?.exists?.()) cfgEntrega = configEntrega(tienda.data().entregaCompletos);
-    allItems = snap.docs
-      .map(d => ({ id: d.id, ...d.data() }))
-      .filter(p => p.activo !== false && p.disponibilidad !== 'agotado');
+    const de = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
+    allItems = juntarCompletos(de(snap), de(marcados));
     renderGrid();
     // ?p=<id>: viene de la página del decant ("También lo tenemos completo").
     const pedido = new URLSearchParams(location.search).get('p');
@@ -952,16 +961,19 @@ async function load() {
 
 // ── Render grid ───────────────────────────────────────────
 window.renderGrid = function() {
-  const q    = document.getElementById('q').value.toLowerCase().trim();
+  const q    = document.getElementById('q').value.trim();
   const gen  = document.getElementById('f-genero').value;
   const disp = document.getElementById('f-disp').value;
 
   const filtered = allItems.filter(p => {
-    const txt = `${p.nombre} ${p.marca}`.toLowerCase();
-    return (!q    || txt.includes(q))
+    return (!q    || matchSearch(q, `${p.nombre} ${p.marca || ''}`))
         && (!gen  || p.genero === gen)
         && (!disp || p.disponibilidad === disp);
   });
+  if (q) {
+    const pts = new Map(filtered.map(p => [p, puntajeBusqueda(q, [p.nombre, `${p.marca || ''} ${p.nombre}`])]));
+    filtered.sort((a, b) => pts.get(b) - pts.get(a));
+  }
 
   document.getElementById('count-badge').textContent =
     `${filtered.length} perfume${filtered.length !== 1 ? 's' : ''}`;
@@ -973,7 +985,7 @@ window.renderGrid = function() {
       <div class="empty-state" style="grid-column:1/-1">
         <i class="bi bi-search"></i>
         <h3>Sin resultados</h3>
-        <p>No encontramos "${q || 'ese perfume'}" en el catálogo. ¿Y si lo cotizamos para ti?</p>
+        <p>No encontramos "${escHTML(q || 'ese perfume')}" en el catálogo. ¿Y si lo cotizamos para ti?</p>
         <button onclick="scrollToCotiza('${escHTML(q)}')" style="
           margin-top:4px; padding:10px 22px; border-radius:10px; border:none; cursor:pointer;
           background:var(--gold-s); border:1px solid var(--gold-b);
@@ -992,21 +1004,24 @@ function escHTML(s) {
   return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 
-function cardHTML(p) {
-  const dispClass = p.disponibilidad === 'en-stock' ? 'en-stock' : 'bajo-pedido';
-  const dispLabel = p.disponibilidad === 'en-stock' ? '✅ En Stock' : '🕐 Bajo Pedido';
+// Cómo se dice cada estado en la tarjeta y en la ficha.
+const ESTADO = {
+  'en-stock':    { clase: 'en-stock',    etiqueta: '✅ En Stock',              boton: 'Comprar por WhatsApp',      icono: 'bi-whatsapp' },
+  'bajo-pedido': { clase: 'bajo-pedido', etiqueta: '🕐 Bajo Pedido',           boton: 'Solicitar bajo pedido',     icono: 'bi-clock' },
+  preguntar:     { clase: 'preguntar',   etiqueta: 'Pregunta disponibilidad', boton: 'Preguntar disponibilidad', icono: 'bi-whatsapp' },
+};
 
-  const precios = tallasDe(p.precios)
-    .map(t => `${t.ml}ml: <strong>${pesos(t.precio)}</strong>`)
-    .join(' · ');
+function cardHTML(p) {
+  const e = ESTADO[p.disponibilidad] || ESTADO['en-stock'];
+  const tam = tamanosDe(p);
+  const precios = tam.some(t => t.precio)
+    ? tam.map(t => (t.precio ? `${t.ml} ml: <strong>${pesos(t.precio)}</strong>` : `${t.ml} ml`)).join(' · ')
+    : nombreTamanos(p);
 
   const imgContent = p.imagen
-    ? `<img src="${escHTML(p.imagen)}" alt="${escHTML(p.nombre)}" loading="lazy" width="240" height="240">`
+    ? `<img src="${escHTML(imgCard(p.imagen))}" alt="${escHTML(p.nombre)}" loading="lazy" width="240" height="240">`
     : `<div class="card-img-placeholder"><i class="bi bi-droplet"></i></div>`;
 
-  const btnClass = p.disponibilidad === 'en-stock' ? '' : 'bajo-pedido';
-  const btnLabel = p.disponibilidad === 'en-stock' ? 'Comprar por WhatsApp' : 'Solicitar bajo pedido';
-  const btnIcon  = p.disponibilidad === 'en-stock' ? 'bi-whatsapp' : 'bi-clock';
 
   return `
   <div class="card" onclick='openModal(${JSON.stringify(p.id)})'>
@@ -1016,11 +1031,11 @@ function cardHTML(p) {
       <div class="card-nombre">${escHTML(p.nombre || '')}</div>
       ${p.concentracion ? `<div class="card-conc">${escHTML(p.concentracion)}</div>` : ''}
       <div class="card-stock">
-        <span class="badge-stock ${dispClass}">${dispLabel}</span>
+        <span class="badge-stock ${e.clase}">${e.etiqueta}</span>
       </div>
       ${precios ? `<div class="card-precios">${precios}</div>` : ''}
-      <button class="card-btn-wa ${btnClass}" onclick="event.stopPropagation();abrirWA('${p.id}')">
-        <i class="bi ${btnIcon}"></i> ${btnLabel}
+      <button class="card-btn-wa ${e.clase}" onclick="event.stopPropagation();abrirWA('${p.id}')">
+        <i class="bi ${e.icono}"></i> ${e.boton}
       </button>
     </div>
   </div>`;
@@ -1031,7 +1046,7 @@ window.openLightbox = function() {
   if (!current || !current.imagen) return;
   const lb = document.getElementById('lightbox');
   const lbImg = document.getElementById('lightbox-img');
-  lbImg.src = current.imagen;
+  lbImg.src = imgModal(current.imagen);
   lb.classList.add('open');
 };
 window.closeLightbox = function() {
@@ -1047,14 +1062,14 @@ window.openModal = function(id) {
   // imagen
   const wrap = document.getElementById('m-img-wrap');
   wrap.innerHTML = p.imagen
-    ? `<img src="${escHTML(p.imagen)}" alt="${escHTML(p.nombre)}" onclick="openLightbox()" style="width:100%;height:100%;object-fit:contain;cursor:zoom-in">`
+    ? `<img src="${escHTML(imgModal(p.imagen))}" alt="${escHTML(p.nombre)}" onclick="openLightbox()" style="width:100%;height:100%;object-fit:contain;cursor:zoom-in">`
     : `<div class="modal-img-placeholder"><i class="bi bi-droplet"></i></div>`;
 
   document.getElementById('m-marca').textContent  = p.marca || '';
   document.getElementById('m-nombre').textContent = p.nombre || '';
 
   // badges
-  const badges = [];
+  const badges = [nombreTamanos(p)];
   if (p.concentracion) badges.push(p.concentracion);
   if (p.genero)        badges.push(p.genero);
   document.getElementById('m-badges').innerHTML =
@@ -1131,7 +1146,7 @@ window.openModal = function(id) {
 
   // precios
   const preciosWrap = document.getElementById('m-precios-wrap');
-  const preciosList = tallasDe(p.precios);
+  const preciosList = tamanosDe(p).filter(t => t.precio);
   if (preciosList.length) {
     document.getElementById('m-precios').innerHTML = preciosList.map(t =>
       `<div class="precio-pill">
@@ -1152,13 +1167,8 @@ window.openModal = function(id) {
   // botón WA
   const btn = document.getElementById('m-btn-wa');
   const txt = document.getElementById('m-btn-txt');
-  if (p.disponibilidad === 'bajo-pedido') {
-    btn.className = 'modal-wa-btn pedido';
-    txt.textContent = 'Solicitar bajo pedido';
-  } else {
-    btn.className = 'modal-wa-btn';
-    txt.textContent = 'Comprar por WhatsApp';
-  }
+  btn.className = `modal-wa-btn${p.disponibilidad === 'bajo-pedido' ? ' pedido' : ''}`;
+  txt.textContent = (ESTADO[p.disponibilidad] || ESTADO['en-stock']).boton;
 
   document.getElementById('modal').classList.add('open');
   document.body.style.overflow = 'hidden';
@@ -1203,11 +1213,7 @@ window.abrirWAModal = function() {
 window.abrirWA = function(id) {
   const p = allItems.find(x => x.id === id);
   if (!p) return;
-  const precios = tallasDe(p.precios)
-    .map(t => `${t.ml}ml: ${pesos(t.precio)}`)
-    .join(', ');
-  const accion = p.disponibilidad === 'bajo-pedido' ? 'hacer un pedido de' : 'comprar';
-  const msg = `Hola! Me interesa ${accion} *${p.nombre}* de ${p.marca}${precios ? ` (${precios})` : ''}. ¿Está disponible? 🌸`;
+  const msg = mensajeCompleto(p);
   window.open(`https://wa.me/${WA}?text=${encodeURIComponent(msg)}`, '_blank');
 };
 
@@ -1238,6 +1244,9 @@ document.addEventListener('keydown', e => {
     current = null;
   }
 });
+
+// Que el teclado del celular no regrese al tocar un perfume (teclado.js).
+cuidarTeclado('#q');
 
 load();
 </script>

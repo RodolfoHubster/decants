@@ -11,6 +11,12 @@
  *    "¿Lo buscas en botella completa?").
  *
  * La botella completa guarda el id de su decant en `decantId`.
+ *
+ * Las marcadas con un toque (Botellas completas → "Marcar rápido") no tienen
+ * ficha aparte: viven en el propio decant, `perfumes/{id}.completo = { activo,
+ * tamanos: [100], precios: { px100: 1500 }, disponibilidad }`, y toman de él la
+ * foto y la descripción. El precio es opcional. Si también existe una ficha en
+ * `perfumes_completos` ligada a ese decant, manda la ficha (`juntarCompletos`).
  */
 import { parsearFicha, nivel } from './ficha.js';
 
@@ -108,6 +114,86 @@ export function tallasDe(precios) {
     .sort((a, b) => a.ml - b.ml);
 }
 
+// ── Marcadas con un toque desde el decant ───────────────────────────────────
+
+/** Tamaños en los que se venden las botellas. */
+const MEDIDAS = [30, 40, 50, 60, 75, 80, 90, 100, 105, 110, 120, 125, 150, 200];
+
+/**
+ * De cuántos ml es la botella: la que tienes en uso y, si esa cifra no es un
+ * tamaño de venta (87 ml = una ya empezada), el siguiente hacia arriba.
+ */
+export function tamanoBotella(decant) {
+  const lotes = Array.isArray(decant?.lotes) ? decant.lotes : [];
+  const activo = lotes.find(l => l && l.id === decant.loteActivo);
+  const medidas = [activo, ...lotes].map(l => Number(l?.tamano)).filter(n => n >= 20);
+  const exacta = medidas.find(n => MEDIDAS.includes(n));
+  if (exacta) return exacta;
+  if (!medidas.length) return 100;
+  return MEDIDAS.find(m => m >= medidas[0]) || Math.round(medidas[0]);
+}
+
+/** Lo que se guarda al marcarlo por primera vez: sin precio, "pregunta disponibilidad". */
+export function completoNuevo(decant) {
+  return { activo: true, tamanos: [tamanoBotella(decant)], precios: {}, disponibilidad: 'preguntar' };
+}
+
+/** Los tamaños de una botella completa, con o sin precio: [{ ml, precio|null }]. */
+export function tamanosDe(c) {
+  const con = tallasDe(c?.precios);
+  const mls = new Set(con.map(t => t.ml));
+  const sin = (Array.isArray(c?.tamanos) ? c.tamanos : []).map(Number)
+    .filter(ml => ml > 0 && !mls.has(ml)).map(ml => ({ ml, precio: null }));
+  return [...con, ...sin].sort((a, b) => a.ml - b.ml);
+}
+
+/** El decant marcado como botella completa, con la forma de `perfumes_completos`. null si no va. */
+export function completoDesdeDecant(d) {
+  if (!d?.completo?.activo || d.archivado === true || d.activo === false) return null;
+  const c = d.completo;
+  return {
+    ...datosDesdeDecant(d), id: d.id, desdeDecant: true, activo: true,
+    tamanos: Array.isArray(c.tamanos) ? c.tamanos : [], precios: c.precios || {},
+    disponibilidad: c.disponibilidad || 'preguntar',
+  };
+}
+
+/** ¿Esta ficha es la botella de ese decant? */
+export function esSuFicha(ficha, decant) {
+  return !!ficha && !!decant && (ficha.decantId ? ficha.decantId === decant.id : !!decantQueCoincide(ficha, [decant]));
+}
+
+/**
+ * Todo lo que se enseña en "Perfumes completos": las fichas y los decants
+ * marcados, por nombre. Con ficha propia, el decant no se repite (aunque la
+ * ficha esté oculta o agotada: esa es la que manda).
+ */
+export function juntarCompletos(fichas, decants) {
+  const marcados = (decants || []).filter(d => !(fichas || []).some(f => esSuFicha(f, d)))
+    .map(completoDesdeDecant).filter(Boolean);
+  return [...(fichas || []).filter(completoVisible), ...marcados]
+    .sort((a, b) => String(a.nombre || '').localeCompare(String(b.nombre || ''), 'es'));
+}
+
+/** "Botella de 100 ml", "Botellas de 50 y 100 ml" o "Botella completa". */
+export function nombreTamanos(c) {
+  const mls = tamanosDe(c).map(t => t.ml);
+  if (!mls.length) return 'Botella completa';
+  return mls.length === 1 ? `Botella de ${mls[0]} ml` : `Botellas de ${mls.slice(0, -1).join(', ')} y ${mls[mls.length - 1]} ml`;
+}
+
+/** El WhatsApp de una botella completa: pregunta el precio solo si no lo pusiste. */
+export function mensajeCompleto(c) {
+  const t = tamanosDe(c), con = t.filter(x => x.precio);
+  const quien = `*${c?.nombre || ''}*${c?.marca ? ` de ${c.marca}` : ''}`;
+  const tam = t.length === 1 ? ` de ${t[0].ml} ml` : '';
+  const lista = con.length ? ` (${con.map(x => `${x.ml} ml: ${pesos(x.precio)}`).join(', ')})` : '';
+  const cierre = con.length ? '¿Está disponible?' : '¿Está disponible y qué precio tiene?';
+  const accion = c?.disponibilidad === 'bajo-pedido' ? 'Quiero hacer un pedido de'
+    : c?.disponibilidad === 'en-stock' ? 'Me interesa comprar' : 'Me interesa';
+  return `Hola! ${accion} la botella completa${tam} de ${quien}${lista}. ${cierre} 🌸`;
+}
+
 /** Se enseña en la tienda: visible y no agotada. */
 export function completoVisible(c) {
   return !!c && c.activo !== false && c.disponibilidad !== 'agotado';
@@ -116,13 +202,11 @@ export function completoVisible(c) {
 /** Lo que dice la tarjeta "También lo tenemos completo". */
 export function resumenCompleto(c) {
   const tallas = tallasDe(c?.precios);
-  const mls = tallas.map(t => t.ml);
-  const titulo = !mls.length ? 'Botella completa'
-    : mls.length === 1 ? `Botella de ${mls[0]} ml`
-    : `Botellas de ${mls.slice(0, -1).join(', ')} y ${mls[mls.length - 1]} ml`;
+  const titulo = nombreTamanos(c);
   const minimo = tallas.length ? Math.min(...tallas.map(t => t.precio)) : 0;
   const precio = !minimo ? '' : tallas.length === 1 ? pesos(minimo) : `Desde ${pesos(minimo)}`;
-  const entrega = c?.disponibilidad === 'bajo-pedido' ? 'Bajo pedido' : 'Entrega inmediata';
+  const entrega = c?.disponibilidad === 'bajo-pedido' ? 'Bajo pedido'
+    : c?.disponibilidad === 'preguntar' ? 'Pregunta disponibilidad' : 'Entrega inmediata';
   return { titulo, precio, entrega };
 }
 

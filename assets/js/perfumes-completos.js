@@ -1,13 +1,14 @@
 import {
   db, collection, getDocs, addDoc, updateDoc, deleteDoc, doc, getDoc, serverTimestamp,
 } from './firebase-config.js';
-import { renderSidebar } from '../../admin/sidebar.js';
+import { renderSidebar } from '../../admin/sidebar.js?v=2';
 import { toast } from './toast.js';
 import { imgThumb } from './cloudinary.js';
 import { matchSearch, buscarProductos } from './search-engine.js?v=3';
 import { parsearRespuesta } from './ia-perfume.js';
 import { construirPromptCompleto, interpretarCompleto, referenciasDe } from './ia-completos.js';
-import { datosDesdeDecant, decantQueCoincide, tallasDe } from './completo-decant.js';
+import { datosDesdeDecant, decantQueCoincide, tamanosDe } from './completo-decant.js?v=2';
+import { iniciarRapido } from './completos-rapido.js';
 import { configEntrega, textoCosto, nuevaZonaId, guardableEntrega } from './entregas.js';
 
 renderSidebar('perfumes-completos');
@@ -18,7 +19,7 @@ const COL = 'perfumes_completos';
 
 let items = [];
 let imgMode = 'url';
-let currentTab = 'activos';
+let currentTab = 'rapido';
 let cfgEntrega = configEntrega(undefined);
 
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -32,8 +33,26 @@ async function load() {
   items = snap.docs.map(d => ({ id: d.id, ...d.data() }));
   if (tienda?.exists?.()) cfgEntrega = configEntrega(tienda.data().entregaCompletos);
   renderTable();
+  rapido.mostrar();
   ligarConDecants();
 }
+
+// ── Todos mis perfumes: prender o apagar la botella completa de cada decant ──
+const rapido = iniciarRapido({
+  cont: document.getElementById('rapido'),
+  cargar: () => cargarDecants(),
+  fichas: () => items,
+  buscar: () => document.getElementById('search').value,
+  editarFicha: id => window.edit(id),
+  guardarFicha: async (id, cambios) => {
+    const p = items.find(x => x.id === id);
+    try {
+      await updateDoc(doc(db, COL, id), { ...cambios, actualizadoEn: serverTimestamp() });
+      Object.assign(p, cambios);
+      renderTable();
+    } catch (e) { toast('No se pudo cambiar: ' + e.message, 'error'); }
+  },
+});
 
 // ── Decants: la misma colección de la tienda. Se lee una vez por visita
 // (solo si se usa: al dar de alta, al buscar o para ligar botellas viejas).
@@ -67,6 +86,7 @@ async function ligarConDecants() {
       await updateDoc(doc(db, COL, p.id), { decantId: p.decantId });
     }
     renderTable();
+    rapido.pintar();
     if (ligadas) toast(`Ligué ${ligadas} botella${ligadas !== 1 ? 's' : ''} con su decant: ya salen en su página`, 'success');
   } catch (e) {
     console.warn('No se pudieron ligar las botellas con sus decants:', e);
@@ -85,7 +105,7 @@ window.renderTable = function () {
     const isAgotado = p.disponibilidad === 'agotado';
     const isActivo = p.activo !== false;
 
-    if (currentTab === 'activos') {
+    if (currentTab !== 'archivados') {
       if (!isActivo || isAgotado) return false;
     } else {
       if (isActivo && !isAgotado) return false;
@@ -97,6 +117,7 @@ window.renderTable = function () {
         && (!dis || p.disponibilidad === dis);
   });
 
+  if (currentTab === 'rapido') rapido.pintar();
   document.getElementById('count-label').textContent = `${filtered.length} perfume${filtered.length !== 1 ? 's' : ''}`;
 
   const tbody = document.getElementById('tbody');
@@ -106,9 +127,9 @@ window.renderTable = function () {
   }
 
   tbody.innerHTML = filtered.map(p => {
-    const precios = buildPreciosHTML(p.precios || {});
-    const dispClass = p.disponibilidad === 'en-stock' ? 'en-stock' : p.disponibilidad === 'bajo-pedido' ? 'bajo-pedido' : 'agotado';
-    const dispLabel = p.disponibilidad === 'en-stock' ? '<i class="bi bi-check-circle-fill"></i> En Stock' : p.disponibilidad === 'bajo-pedido' ? '<i class="bi bi-clock"></i> Bajo Pedido' : '<i class="bi bi-x-circle-fill"></i> Agotado';
+    const precios = buildPreciosHTML(p);
+    const dispClass = p.disponibilidad === 'en-stock' ? 'en-stock' : p.disponibilidad === 'bajo-pedido' ? 'bajo-pedido' : p.disponibilidad === 'preguntar' ? 'preguntar' : 'agotado';
+    const dispLabel = p.disponibilidad === 'en-stock' ? '<i class="bi bi-check-circle-fill"></i> En Stock' : p.disponibilidad === 'bajo-pedido' ? '<i class="bi bi-clock"></i> Bajo Pedido' : p.disponibilidad === 'preguntar' ? '<i class="bi bi-chat-dots"></i> Que pregunten' : '<i class="bi bi-x-circle-fill"></i> Agotado';
     const archiveBtn = p.activo !== false
       ? `<button class="btn btn-sm btn-outline" onclick="toggleActivo('${p.id}', false)" title="Archivar (Ocultar)"><i class="bi bi-eye-slash"></i></button>`
       : `<button class="btn btn-sm btn-outline" style="color:var(--accent)" onclick="toggleActivo('${p.id}', true)" title="Desarchivar (Mostrar)"><i class="bi bi-eye"></i></button>`;
@@ -133,14 +154,14 @@ window.renderTable = function () {
   }).join('');
 };
 
-function buildPreciosHTML(precios) {
-  return tallasDe(precios)
-    .map(t => `<span style="white-space:nowrap">${t.ml}ml: $${t.precio.toLocaleString()}</span>`)
+function buildPreciosHTML(p) {
+  return tamanosDe(p)
+    .map(t => `<span style="white-space:nowrap">${t.ml}ml: ${t.precio ? `$${t.precio.toLocaleString()}` : 'sin precio'}</span>`)
     .join('<br>') || '—';
 }
 
 // ── Tamaño y precio: tocas el tamaño y aparece su precio ──
-// Un precio vacío = esa talla no se vende (no se guarda).
+// El precio es opcional: sin él, la tienda dice "Pregunta disponibilidad".
 const TALLAS_RAPIDAS = [30, 50, 75, 100, 125, 200];
 let tallasSel = new Map();   // ml → precio (texto del input)
 
@@ -152,8 +173,8 @@ function pintarTallas() {
   const elegidas = [...tallasSel.keys()].sort((a, b) => a - b);
   document.getElementById('pc-precios').innerHTML = elegidas.length
     ? elegidas.map(ml => `<div class="pc-precio-fila"><b>${ml} ml</b>
-        <div class="pc-precio-input"><span>$</span><input class="form-control" type="number" min="0" inputmode="numeric" id="px${ml}" data-precio="${ml}" placeholder="Precio" value="${esc(tallasSel.get(ml))}"></div></div>`).join('')
-    : '<div class="pc-precios-vacio">Toca el tamaño de la botella para ponerle precio.</div>';
+        <div class="pc-precio-input"><span>$</span><input class="form-control" type="number" min="0" inputmode="numeric" id="px${ml}" data-precio="${ml}" placeholder="Precio (opcional)" value="${esc(tallasSel.get(ml))}"></div></div>`).join('')
+    : '<div class="pc-precios-vacio">Toca el tamaño de la botella.</div>';
 }
 
 /** Pone el precio de una talla (la marca si no estaba). */
@@ -244,7 +265,7 @@ window.openModal = function (id = null) {
 
   // Tamaño: los que ya tiene; en uno nuevo, 100 ml (casi todas son de 100).
   tallasSel = p
-    ? new Map(tallasDe(p.precios).map(t => [t.ml, String(t.precio)]))
+    ? new Map(tamanosDe(p).map(t => [t.ml, t.precio ? String(t.precio) : '']))
     : new Map([[100, '']]);
   pintarTallas();
 
@@ -355,7 +376,7 @@ function elegirDecant(d) {
   document.getElementById('dec-buscar').value = '';
   document.getElementById('dec-lista').hidden = true;
   mostrarLigado(d.id, d);
-  toast('Listo: se llenó con tu decant. Solo ponle el precio.', 'success');
+  toast('Listo: se llenó con tu decant. El precio es opcional.', 'success');
   const primerPrecio = document.querySelector('#pc-precios [data-precio]');
   if (primerPrecio && !primerPrecio.value) primerPrecio.focus();
 }
@@ -633,6 +654,7 @@ window.save = async function () {
       sinPagos: [...sinPagos],
       imagen,
       precios,
+      tamanos: [...tallasSel.keys()].sort((a, b) => a - b),
       activo: document.getElementById('p-activo').checked,
       actualizadoEn: serverTimestamp()
     };
@@ -735,23 +757,17 @@ window.remove = async function (id) {
 window.setCatalogTab = function (tab) {
   currentTab = tab;
 
-  const btnActivos = document.getElementById('btn-tab-activos');
-  const btnArchivados = document.getElementById('btn-tab-archivados');
-
-  if (tab === 'activos') {
-    if (btnActivos) { btnActivos.style.background = 'var(--accent)'; btnActivos.style.color = '#000'; btnActivos.style.opacity = '1'; }
-    if (btnArchivados) { btnArchivados.style.background = 'transparent'; btnArchivados.style.color = 'var(--text-muted)'; btnArchivados.style.opacity = '0.7'; }
-  } else {
-    if (btnActivos) { btnActivos.style.background = 'transparent'; btnActivos.style.color = 'var(--text-muted)'; btnActivos.style.opacity = '0.7'; }
-    if (btnArchivados) { btnArchivados.style.background = 'var(--accent)'; btnArchivados.style.color = '#000'; btnArchivados.style.opacity = '1'; }
-  }
-
+  document.querySelectorAll('[data-tab]').forEach(b => {
+    b.classList.toggle('on', b.dataset.tab === tab);
+    b.setAttribute('aria-pressed', b.dataset.tab === tab);
+  });
+  document.querySelector('.page-body').classList.toggle('solo-rapido', tab === 'rapido');
   renderTable();
 };
 
-// Un toque: En stock → Agotado → Bajo pedido → En stock. Sin abrir el formulario.
-const SIGUIENTE_DISP = { 'en-stock': 'agotado', 'agotado': 'bajo-pedido', 'bajo-pedido': 'en-stock' };
-const NOMBRE_DISP = { 'en-stock': 'En stock', 'agotado': 'Agotado', 'bajo-pedido': 'Bajo pedido' };
+// Un toque: En stock → Agotado → Bajo pedido → Que pregunten → En stock. Sin abrir el formulario.
+const SIGUIENTE_DISP = { 'en-stock': 'agotado', 'agotado': 'bajo-pedido', 'bajo-pedido': 'preguntar', 'preguntar': 'en-stock' };
+const NOMBRE_DISP = { 'en-stock': 'En stock', 'agotado': 'Agotado', 'bajo-pedido': 'Bajo pedido', 'preguntar': 'Que pregunten' };
 window.cambiarDisponibilidad = async function (id) {
   const p = items.find(x => x.id === id);
   if (!p) return;
