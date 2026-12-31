@@ -1726,6 +1726,16 @@ document.getElementById('sort')?.addEventListener('change', verDesdeElPrimero);
 
 window.clearFilters = () => { clearAllFilters(); };
 
+// El logo lleva al inicio. Si ya estás ahí no se recarga la página: sube hasta
+// arriba y quita la búsqueda y los filtros que hubiera puestos.
+document.querySelector('header .logo')?.addEventListener('click', e => {
+  if (ES_PRODUCTO || e.ctrlKey || e.metaKey || e.shiftKey) return;   // con Ctrl se abre en otra pestaña
+  e.preventDefault();
+  clearAllFilters();
+  history.replaceState(null, '', window.location.pathname + window.location.search);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+});
+
 // ── Modal ───────────────────────────────────────────────
 window.openModal = (id, pushHash = false) => {
   const p = all.find(x => x.id === id);

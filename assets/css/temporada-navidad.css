@@ -399,7 +399,7 @@ html[data-temporada="navidad"] .dn-regalo { display: none !important; }
   html[data-temporada="navidad"] .dn-colgante {
     display: block !important;
     position: absolute;
-    top: 62px;
+    top: var(--alto-barra, 62px);
     width: 18px;
     padding-top: 96px;
     opacity: .8;
@@ -430,11 +430,11 @@ html[data-temporada="navidad"] .dn-regalo { display: none !important; }
    Se detiene antes del botón flotante del carrito. */
 html[data-temporada="navidad"] .dp-scroll {
   position: absolute;
-  top: 62px;
+  top: var(--alto-barra, 62px);
   right: 3px;
   width: 16px;
-  height: calc(100vh - 62px - 160px);
-  height: calc(100dvh - 62px - 160px);
+  height: calc(100vh - var(--alto-barra, 62px) - 160px);
+  height: calc(100dvh - var(--alto-barra, 62px) - 160px);
 }
 html[data-temporada="navidad"] .dp-hilo {
   position: absolute;

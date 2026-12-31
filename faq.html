@@ -73,7 +73,7 @@
       backdrop-filter:blur(16px);
       -webkit-backdrop-filter:blur(16px);
       border-bottom:1px solid var(--gold-b);
-      height:62px;
+      height:var(--alto-barra, 62px);
     }
     .header-inner{
       max-width:var(--max-w);
@@ -82,23 +82,6 @@
       height:100%;
       display:flex;align-items:center;justify-content:space-between;
     }
-    .logo{
-      display:flex;align-items:center;gap:10px;
-      text-decoration:none;flex-shrink:0;
-    }
-    .logo-mark{
-      width:36px;height:36px;border-radius:50%;
-      background:var(--gold);
-      display:flex;align-items:center;justify-content:center;
-      font-weight:700;font-size:12px;color:#000;flex-shrink:0;
-      letter-spacing:.03em;
-    }
-    /* El logo ocupa todo el círculo; su propio fondo oscuro hace de base,
-       así que ya no hace falta el dorado que se usaba tras las letras "FS". */
-    .logo-mark img { width:100%; height:100%; object-fit:cover; border-radius:50%; }
-
-    .logo-name{font-size:15px;font-weight:600;color:var(--text);line-height:1.1}
-    .logo-sub{font-size:10px;color:var(--muted);letter-spacing:.08em;text-transform:uppercase}
     .header-nav{
       display:flex;gap:8px;align-items:center;
     }
@@ -464,9 +447,9 @@
       text-align:center;
     }
     .footer-logo{
-      display:flex;align-items:center;justify-content:center;gap:10px;
-      margin-bottom:16px;
+      display:block;margin-bottom:16px;
     }
+    .footer-logo img{height:72px;width:auto;margin:0 auto}
     footer p{font-size:12.5px;color:var(--faint)}
     footer a{color:var(--muted);transition:color .18s}
     footer a:hover{color:var(--gold)}
@@ -497,6 +480,8 @@
       transition:opacity .55s var(--ease),transform .55s var(--ease);
     }
   </style>
+  <!-- Logo y textos que no se seleccionan: lo mismo en las 4 páginas públicas -->
+  <link rel="stylesheet" href="./assets/css/marca.css?v=1">
 </head>
 <body>
 
@@ -506,12 +491,12 @@
 <!-- ── HEADER ── -->
 <header>
   <div class="header-inner">
-    <a href="./index.html" class="logo" aria-label="Fitoscents inicio">
-      <div class="logo-mark"><img src="./assets/img/LogoOficial2.jpeg" alt="Fito Scents"></div>
-      <div>
-        <div class="logo-name">Fitoscents</div>
-        <div class="logo-sub">Decants</div>
-      </div>
+    <a href="./index.html" class="logo" aria-label="Fitoscents, ir al inicio">
+      <picture>
+        <source media="(max-width:767px)" srcset="./assets/img/logo-fitoscents-corto.png" width="233" height="156">
+        <img src="./assets/img/logo-fitoscents.png" width="681" height="150" alt="Fitoscents">
+      </picture>
+      <span class="logo-brillo" aria-hidden="true"><b></b></span>
     </a>
     <nav class="header-nav" aria-label="Navegación principal">
       <a href="./index.html" class="nav-link">Catálogo</a>
@@ -889,12 +874,7 @@
 
 <!-- ── FOOTER ── -->
 <footer>
-  <div class="footer-logo">
-    <div class="logo-mark"><img src="./assets/img/LogoOficial2.jpeg" alt="Fito Scents"></div>
-    <div>
-      <div class="logo-name">Fitoscents</div>
-    </div>
-  </div>
+  <a href="./index.html" class="footer-logo"><img src="./assets/img/logo-fitoscents-corto.png" width="233" height="156" loading="lazy" alt="Fitoscents"></a>
   <p>© 2026 <a href="https://wa.me/526648162623" target="_blank" rel="noopener">Fitoscents</a> · Tijuana, B.C. ·
      <a href="./index.html">Catálogo</a> ·
      <a href="https://www.instagram.com/fitoscents/" target="_blank" rel="noopener">@fitoscents</a>

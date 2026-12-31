@@ -32,6 +32,7 @@ export function iniciarRapido({ cont, cargar, fichas, buscar, guardarFicha, edit
   let decants = null;
   let filtro = 'todos';
   let abierto = null;      // el que estás editando
+  let arriba = null;       // su ventanita abre hacia arriba (se decide al abrirla)
   let anterior = null;     // para "Deshacer" lo de "marcar todos"
 
   const fichaDe = d => fichas().find(f => esSuFicha(f, d)) || null;
@@ -73,7 +74,7 @@ export function iniciarRapido({ cont, cargar, fichas, buscar, guardarFicha, edit
 
   function fila(d) {
     const si = prendido(d), f = fichaDe(d), edita = si && abierto === d.id && !f;
-    return `<div class="cr-fila${si ? ' on' : ''}${edita ? ' abierta' : ''}" data-id="${esc(d.id)}">
+    return `<div class="cr-fila${si ? ' on' : ''}${edita ? ` abierta${arriba ? ' arriba' : ''}` : ''}" data-id="${esc(d.id)}">
       <img src="${esc(imgOPlaceholder(d.imagen, imgThumb))}" alt="" loading="lazy" width="44" height="44">
       <span class="cn-txt"><b>${esc(d.nombre)}</b><small>${si ? esc(resumen(d)) : `${esc(d.marca || '')}${d.estadoStock === 'agotado' ? ' · decant agotado' : ''}`}</small></span>
       ${si ? `<button type="button" class="cn-ico" data-cr="${f ? 'ficha' : 'editar'}" aria-label="Tamaño y precio de ${esc(d.nombre)}" title="Tamaño y precio"><i class="bi bi-${edita ? 'chevron-up' : 'sliders'}"></i></button>` : ''}
@@ -95,6 +96,25 @@ export function iniciarRapido({ cont, cargar, fichas, buscar, guardarFicha, edit
     : marcados && filtro === 'si' ? `<button type="button" class="btn btn-outline btn-sm" data-cr="todos-no">Apagar ${marcados === 1 ? 'este' : `los ${marcados}`}</button>` : ''}</div>
       ${anterior ? `<div class="cn-aviso cr-aviso"><span>${anterior.texto}</span><button type="button" data-cr="deshacer">Deshacer</button></div>` : ''}
       <div class="cr-lista">${l.map(fila).join('') || '<p class="cn-vacio">Ninguno con esa búsqueda.</p>'}</div>`;
+    acomodar();
+  }
+
+  /** Tamaño y precio flotan sobre la lista: si abajo no caben, abren hacia arriba. */
+  function acomodar() {
+    const f = cont.querySelector('.cr-fila.abierta');
+    if (!f) { arriba = null; return; }
+    if (arriba !== null) return;             // ya abierta: no brinca de lado mientras la usas
+    const det = f.querySelector('.cr-det');
+    const alto = det.offsetHeight, r = f.getBoundingClientRect();
+    const techo = document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0;
+    arriba = r.bottom + alto > window.innerHeight - 8 && r.top - alto > techo + 8;
+    f.classList.toggle('arriba', arriba);
+    if (!arriba) det.scrollIntoView({ block: 'nearest' });
+  }
+
+  function cerrar() {
+    abierto = null;
+    pintar();
   }
 
   /** Cambia el decant en pantalla y en Firestore; si falla, lo regresa. */
@@ -207,7 +227,7 @@ export function iniciarRapido({ cont, cargar, fichas, buscar, guardarFicha, edit
     switch (b.dataset.cr) {
       case 'filtro': filtro = v; abierto = null; anterior = null; pintar(); break;
       case 'prender': prender(d); break;
-      case 'editar': abierto = abierto === d.id ? null : d.id; pintar(); break;
+      case 'editar': abierto = abierto === d.id ? null : d.id; arriba = null; pintar(); break;
       case 'ficha': editarFicha(fichaDe(d).id); break;
       case 'tamano': cambiarTamano(d, Number(v)); break;
       case 'otro': pedirTamano(d); break;
@@ -217,6 +237,19 @@ export function iniciarRapido({ cont, cargar, fichas, buscar, guardarFicha, edit
       case 'deshacer': { const a = anterior; anterior = null; todos(!a.va, a); break; }
     }
   });
+  // Se cierra al tocar fuera o con Esc. La hoja de "Otro…" cuenta como adentro, y un
+  // botón de la lista ya repintada (isConnected) ya hizo lo suyo.
+  document.addEventListener('click', e => {
+    if (!abierto || !e.target.isConnected || e.target.closest('.cr-fila.abierta, .hoja-capa, .swal2-container')) return;
+    cerrar();
+  });
+  document.addEventListener('keydown', e => {
+    if (e.key !== 'Escape' || !abierto || document.querySelector('.hoja')) return;
+    const id = abierto;
+    document.activeElement?.blur?.();        // guarda el precio a medio escribir
+    cerrar();
+    [...cont.querySelectorAll('.cr-fila')].find(f => f.dataset.id === id)?.querySelector('[data-cr="editar"]')?.focus();
+  }, true);   // antes que la hoja: con ella abierta, Esc solo cierra la hoja
   cont.addEventListener('change', async e => {
     const inp = e.target.closest('[data-cr-precio]');
     if (!inp) return;

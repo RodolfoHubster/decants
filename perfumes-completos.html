@@ -45,26 +45,13 @@
       background:rgba(13,12,10,.92);
       backdrop-filter:blur(18px);
       border-bottom:1px solid var(--gold-b);
-      height:62px; display:flex; align-items:center;
+      height:var(--alto-barra, 62px); display:flex; align-items:center;
     }
     .header-inner {
       width:100%; max-width:1200px; margin:0 auto;
       padding:0 16px;
       display:flex; align-items:center; justify-content:space-between; gap:12px;
     }
-    .logo { display:flex; align-items:center; gap:10px; flex-shrink:0; }
-    .logo-mark {
-      width:36px; height:36px; border-radius:50%;
-      background:var(--gold);
-      display:flex; align-items:center; justify-content:center;
-      font-weight:700; font-size:12px; color:#000; letter-spacing:.03em;
-    }
-    /* El logo ocupa todo el círculo; su propio fondo oscuro hace de base,
-       así que ya no hace falta el dorado que se usaba tras las letras "FS". */
-    .logo-mark img { width:100%; height:100%; object-fit:cover; border-radius:50%; }
-
-    .logo-text .name { font-size:15px; font-weight:600; line-height:1.1; }
-    .logo-text .sub  { font-size:10px; color:var(--muted); letter-spacing:.08em; text-transform:uppercase; }
     .header-right { display:flex; align-items:center; gap:8px; }
     .btn-back {
       display:flex; align-items:center; gap:6px;
@@ -113,7 +100,7 @@
 
     /* ── BARRA FILTROS ───────────────────────────────── */
     .filter-bar {
-      position:sticky; top:62px; z-index:100;
+      position:sticky; top:var(--alto-barra, 62px); z-index:100;
       background:rgba(13,12,10,.94);
       backdrop-filter:blur(16px);
       border-bottom:1px solid var(--gold-b);
@@ -623,18 +610,20 @@
     .ent-pago small { color: var(--muted); font-size: 11px; }
     .modal-badge i { color: var(--gold); }
   </style>
+  <!-- Logo y textos que no se seleccionan: lo mismo en las 4 páginas públicas -->
+  <link rel="stylesheet" href="./assets/css/marca.css?v=1">
 </head>
 <body>
 
 <!-- ══ HEADER ══ -->
 <header>
   <div class="header-inner">
-    <a href="./index.html" class="logo" aria-label="Ir al catálogo de decants">
-      <div class="logo-mark"><img src="./assets/img/LogoOficial2.jpeg" alt="Fito Scents"></div>
-      <div class="logo-text">
-        <div class="name">Fitoscents</div>
-        <div class="sub">Decants</div>
-      </div>
+    <a href="./index.html" class="logo" aria-label="Fitoscents, ir al inicio">
+      <picture>
+        <source media="(max-width:767px)" srcset="./assets/img/logo-fitoscents-corto.png" width="233" height="156">
+        <img src="./assets/img/logo-fitoscents.png" width="681" height="150" alt="Fitoscents">
+      </picture>
+      <span class="logo-brillo" aria-hidden="true"><b></b></span>
     </a>
     <div class="header-right">
       <a href="./index.html" class="btn-back">

@@ -348,7 +348,7 @@ html[data-temporada="halloween"] :where(.deco-pantalla svg) { display: block; } 
 /* Telarañas en las esquinas de arriba (debajo del encabezado). */
 html[data-temporada="halloween"] .dp-telarana {
   position: absolute;
-  top: 62px;
+  top: var(--alto-barra, 62px);
   width: 64px;
   height: 64px;
   color: var(--text-primary);
@@ -386,7 +386,7 @@ html[data-temporada="halloween"] .cal-cara   { fill: #ffd36b; }
   html[data-temporada="halloween"] .dp-colgante {
     display: block;
     position: absolute;
-    top: 62px;
+    top: var(--alto-barra, 62px);
     left: clamp(30px, calc((100vw - 1200px) / 4), 70px);
     width: 16px;
     padding-top: 90px;
@@ -413,11 +413,11 @@ html[data-temporada="halloween"] .cal-cara   { fill: #ffd36b; }
    Se detiene antes del botón flotante del carrito. */
 html[data-temporada="halloween"] .dp-scroll {
   position: absolute;
-  top: 62px;
+  top: var(--alto-barra, 62px);
   right: 3px;
   width: 16px;
-  height: calc(100vh - 62px - 160px);
-  height: calc(100dvh - 62px - 160px);
+  height: calc(100vh - var(--alto-barra, 62px) - 160px);
+  height: calc(100dvh - var(--alto-barra, 62px) - 160px);
   color: var(--halloween);
 }
 html[data-temporada="halloween"] .dp-hilo {

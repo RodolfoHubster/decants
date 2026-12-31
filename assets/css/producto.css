@@ -16,7 +16,7 @@ body[data-pagina="producto"] { min-height: 100vh; }
 /* Fija bajo el encabezado: volver al catálogo siempre a la mano. */
 .producto-barra {
   position: sticky;
-  top: 62px;
+  top: var(--alto-barra, 62px);
   z-index: 5;
   display: flex;
   align-items: center;

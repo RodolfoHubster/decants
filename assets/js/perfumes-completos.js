@@ -8,7 +8,7 @@ import { matchSearch, buscarProductos } from './search-engine.js?v=3';
 import { parsearRespuesta } from './ia-perfume.js';
 import { construirPromptCompleto, interpretarCompleto, referenciasDe } from './ia-completos.js';
 import { datosDesdeDecant, decantQueCoincide, tamanosDe } from './completo-decant.js?v=2';
-import { iniciarRapido } from './completos-rapido.js';
+import { iniciarRapido } from './completos-rapido.js?v=2';
 import { configEntrega, textoCosto, nuevaZonaId, guardableEntrega } from './entregas.js';
 
 renderSidebar('perfumes-completos');

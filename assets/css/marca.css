@@ -1,0 +1,72 @@
+/* ══════════════════════════════════════════════════
+   LOGO y selección de texto — index, producto,
+   perfumes-completos y faq
+══════════════════════════════════════════════════ */
+
+/* Alto de la barra de arriba: lo usan también los filtros pegados y las decoraciones */
+:root { --alto-barra:72px; }
+@media (max-width:767px) { :root { --alto-barra:62px; } }
+
+/* Los PNG salen del logo oficial, sin fondo: el extendido para PC y el de
+   dos renglones para el celular, donde los botones dejan poco ancho. */
+.logo {
+  position:relative; display:block; flex-shrink:0; line-height:0;
+  top:-8px;            /* el humito sube: así las LETRAS quedan al centro de los botones */
+  transition:transform .18s ease;
+}
+.logo img { display:block; height:46px; width:auto; max-width:none; }
+.logo:active { transform:scale(.96); }
+.logo:focus-visible { outline:2px solid var(--gold); outline-offset:4px; border-radius:6px; }
+
+/* Destello que cruza las letras: la máscara es el mismo logo */
+.logo-brillo {
+  position:absolute; inset:0; overflow:hidden; pointer-events:none;
+  -webkit-mask:url(../img/logo-fitoscents.png) center/100% 100% no-repeat;
+          mask:url(../img/logo-fitoscents.png) center/100% 100% no-repeat;
+}
+.logo-brillo b {
+  position:absolute; top:0; bottom:0; left:0; width:45%;
+  background:linear-gradient(105deg, transparent 20%, rgba(255,250,230,.95) 50%, transparent 80%);
+  transform:translateX(-110%);
+  animation:logo-brillo 7s ease-in-out 1s infinite;
+}
+@keyframes logo-brillo {
+  0%        { transform:translateX(-110%); }
+  20%, 100% { transform:translateX(235%); }
+}
+@media (hover:hover) { .logo:hover { transform:scale(1.03); } }
+@media (prefers-reduced-motion:reduce) {
+  .logo, .logo:hover { transition:none; transform:none; }
+  .logo-brillo { display:none; }
+}
+@media (max-width:767px) {
+  .logo { top:-5px; }
+  .logo img { height:44px; }
+  .logo-brillo {
+    -webkit-mask-image:url(../img/logo-fitoscents-corto.png);
+            mask-image:url(../img/logo-fitoscents-corto.png);
+  }
+}
+
+/* Que quepan los botones junto al logo. Con tu botón de Admin a la vista (solo en tu
+   navegador) los demás van sin texto, y en el celular se quita el de WhatsApp de
+   arriba: el flotante ya está. */
+@media (max-width:899px) {
+  .header-right:has(.btn-admin.visible) > a > span { display:none; }
+}
+@media (max-width:540px) { .btn-completos-text { display:none; } }
+@media (max-width:480px) {
+  .header-right:has(.btn-admin.visible) .btn-wa { display:none; }
+}
+@media (max-width:345px) {
+  .logo { top:-4px; }
+  .logo img { height:38px; }
+  .header-inner, .header-right { gap:5px; }
+}
+
+/* Arrastrar o mantener presionado pintaba de azul títulos, botones y tarjetas.
+   Solo se selecciona donde se escribe. Es comodidad, no candado: el contenido de
+   una página siempre se puede copiar por otros medios. */
+body { -webkit-user-select:none; user-select:none; }
+input, textarea, [contenteditable] { -webkit-user-select:text; user-select:text; }
+img, a { -webkit-user-drag:none; }
